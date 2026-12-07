@@ -1,0 +1,655 @@
+const SUPABASE_URL = "https://eilhtrxgzxsygqfgohax.supabase.co";
+const SUPABASE_KEY = "sb_publishable_khpjFJLqt39H-Pb9vVyVwQ_75v8mhsv";
+const SESSION_KEY = "trainer-crm-supabase-session";
+const KEY = "howe-work-board-v1",
+  pad = (n) => String(n).padStart(2, "0"),
+  dateKey = (d) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+let notes = [],
+  view = new Date(),
+  editingId = null,
+  session = null;
+view.setDate(1);
+const $ = (s) => document.querySelector(s),
+  esc = (s) =>
+    String(s || "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+const statusName = (s) =>
+  !s
+    ? ""
+    : {
+        new: "New",
+        "in-progress": "In Progress",
+        urgent: "Urgent",
+        finished: "Finished",
+        other: "Other",
+      }[s] || "Other";
+const trainerColor = (n) => n.color || "#2f78c4";
+function colorWash(hex, alpha = 0.14) {
+  const clean = String(hex || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return "rgba(47,120,196,.14)";
+  const value = parseInt(clean, 16);
+  return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+}
+function showNotice(message, error = false) {
+  const el = $("#notice");
+  el.textContent = message;
+  el.classList.add("show");
+  el.style.background = error ? "#ffe4e4" : "#e3f4e9";
+  el.style.color = error ? "#8d2727" : "#21673c";
+  setTimeout(() => el.classList.remove("show"), 4500);
+}
+async function request(path, options = {}, authenticated = true) {
+  const headers = {
+    apikey: SUPABASE_KEY,
+    "content-type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (authenticated && session?.access_token)
+    headers.Authorization = `Bearer ${session.access_token}`;
+  const response = await fetch(`${SUPABASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(
+      detail.message || detail.msg || detail.error_description || detail.error ||
+        "Unable to connect to the CRM database",
+    );
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+const eq = (value) => encodeURIComponent(`eq.${value}`);
+
+async function findOrSaveTrainer(name, color) {
+  const found = await request(
+    `/rest/v1/trainers?select=id,name,color&name=${eq(name)}&limit=1`,
+  );
+  if (found[0]) {
+    if (found[0].color !== color)
+      await request(`/rest/v1/trainers?id=${eq(found[0].id)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ color }),
+      });
+    return found[0].id;
+  }
+  const created = await request("/rest/v1/trainers", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ name, color }),
+  });
+  return created[0].id;
+}
+
+async function findOrSaveCompany(data) {
+  if (!data.company) return null;
+  const found = await request(
+    `/rest/v1/companies?select=id&company_name=${eq(data.company)}&limit=1`,
+  );
+  const values = {
+    company_name: data.company,
+    contact_person: data.contact || null,
+    phone: data.phone || null,
+    email: data.email || null,
+    location: data.location || null,
+    google_maps_url: data.location
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([data.company, data.location].filter(Boolean).join(", "))}`
+      : null,
+  };
+  if (found[0]) {
+    await request(`/rest/v1/companies?id=${eq(found[0].id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(values),
+    });
+    return found[0].id;
+  }
+  const created = await request("/rest/v1/companies", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(values),
+  });
+  return created[0].id;
+}
+
+async function readSchedule(id) {
+  const filter = id ? `&id=${eq(id)}` : "";
+  return request(
+    `/rest/v1/schedule_entries?select=*,trainer:trainers(id,name,color),company:companies(id,company_name,contact_person,email,phone,location,google_maps_url)&order=start_date.desc${filter}`,
+  );
+}
+
+async function saveSchedule(data, id = null) {
+  const trainerId = await findOrSaveTrainer(data.trainer, data.color);
+  const companyId = await findOrSaveCompany(data);
+  const values = {
+    title: data.title,
+    content: data.content || null,
+    start_date: data.dateKey,
+    trainer_id: trainerId,
+    company_id: companyId,
+    location: data.location || null,
+    email: data.email || null,
+    status: data.status === "in-progress" ? "in_progress" : data.status || null,
+    custom_color: data.color,
+  };
+  if (id)
+    await request(`/rest/v1/schedule_entries?id=${eq(id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(values),
+    });
+  else {
+    const created = await request("/rest/v1/schedule_entries", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(values),
+    });
+    id = created[0].id;
+  }
+  return normalise((await readSchedule(id))[0]);
+}
+
+async function api(path, options = {}) {
+  const method = options.method || "GET";
+  if (path === "/api/notes" && method === "GET") return readSchedule();
+  if (path === "/api/notes" && method === "POST")
+    return saveSchedule(JSON.parse(options.body));
+  if (path === "/api/import" && method === "POST") {
+    const incoming = JSON.parse(options.body).notes || [];
+    for (const item of incoming) await saveSchedule(item);
+    return readSchedule();
+  }
+  const id = decodeURIComponent(path.split("/").pop());
+  if (method === "PUT") return saveSchedule(JSON.parse(options.body), id);
+  if (method === "DELETE")
+    return request(`/rest/v1/schedule_entries?id=${eq(id)}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  throw new Error("Unsupported CRM request");
+}
+function normalise(n) {
+  return {
+    id: n.id,
+    title: n.title || "",
+    content: n.content || "",
+    dateKey: n.start_date || n.dateKey || "",
+    status: (n.status || "").replace("in_progress", "in-progress"),
+    trainer: n.trainer?.name || n.trainer || "",
+    color: n.custom_color || n.trainer?.color || n.color || "#2f78c4",
+    company: n.company?.company_name || n.company || "",
+    contact: n.company?.contact_person || n.contact || "",
+    phone: n.company?.phone || n.phone || "",
+    email: n.email || n.company?.email || "",
+    location: n.location || n.company?.location || "",
+    createdAt: n.created_at || n.createdAt,
+    updatedAt: n.updated_at || n.updatedAt,
+  };
+}
+async function loadNotes() {
+  try {
+    notes = (await api("/api/notes")).map(normalise);
+    const local = JSON.parse(localStorage.getItem(KEY) || "[]");
+    if (
+      !notes.length &&
+      local.length &&
+      !localStorage.getItem("crm-cloud-imported")
+    ) {
+      const imported = local.map((n) => ({
+        title: n.title || n.text || "Untitled note",
+        company: n.company || "",
+        contact: n.contact || "",
+        phone: n.phone || "",
+        email: n.email || "",
+        location: n.location || "",
+        status: n.status || "new",
+        dateKey: n.dateKey || new Date().toISOString().slice(0, 10),
+        content: n.content || "",
+        trainer: n.trainer || "",
+        color: n.color || "#2f78c4",
+      }));
+      notes = (
+        await api("/api/import", {
+          method: "POST",
+          body: JSON.stringify({ notes: imported }),
+        })
+      ).map(normalise);
+      localStorage.setItem("crm-cloud-imported", "1");
+      showNotice("Your existing notes were moved to cloud storage.");
+    }
+    render();
+    const today = new Date(),
+      upcomingLimit = new Date(today);
+    upcomingLimit.setDate(today.getDate() + 7);
+    const todayKey = dateKey(today),
+      limitKey = dateKey(upcomingLimit),
+      upcoming = notes.filter(
+        (n) => n.dateKey >= todayKey && n.dateKey <= limitKey,
+      ).length;
+    if (upcoming)
+      showNotice(
+        `Reminder: ${upcoming} training session${upcoming === 1 ? " is" : "s are"} scheduled within the next 7 days.`,
+      );
+  } catch (e) {
+    showNotice(e.message, true);
+  }
+}
+function filtered() {
+  const q = $("#search").value.trim().toLowerCase(),
+    status = $("#statusFilter").value;
+  return notes.filter(
+    (n) =>
+      (status === "all" || n.status === status) &&
+      (!q ||
+        [
+          n.title,
+          n.trainer,
+          n.company,
+          n.contact,
+          n.phone,
+          n.email,
+          n.location,
+          n.content,
+        ].some((v) =>
+          String(v || "")
+            .toLowerCase()
+            .includes(q),
+        )),
+  );
+}
+function renderDashboard() {
+  const today = dateKey(new Date()),
+    monthPrefix = `${view.getFullYear()}-${pad(view.getMonth() + 1)}`;
+  $("#countTotal").textContent = notes.length;
+  $("#countNew").textContent = notes.filter((n) =>
+    n.dateKey?.startsWith(monthPrefix),
+  ).length;
+  $("#countProgress").textContent = notes.filter(
+    (n) => n.dateKey >= today,
+  ).length;
+  $("#countUrgent").textContent = new Set(
+    notes.map((n) => n.trainer).filter(Boolean),
+  ).size;
+  $("#countOverdue").textContent = notes.filter(
+    (n) => n.dateKey < today,
+  ).length;
+}
+function render() {
+  renderDashboard();
+  $("#monthTitle").textContent = view.toLocaleDateString("en-MY", {
+    month: "long",
+    year: "numeric",
+  });
+  $("#monthPicker").value = `${view.getFullYear()}-${pad(view.getMonth() + 1)}`;
+  const first = new Date(view.getFullYear(), view.getMonth(), 1),
+    offset = (first.getDay() + 6) % 7,
+    start = new Date(view.getFullYear(), view.getMonth(), 1 - offset),
+    today = dateKey(new Date()),
+    list = filtered();
+  let html = "";
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const key = dateKey(d),
+      items = list.filter((n) => n.dateKey === key);
+    html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div><div class="entries">${items
+      .slice(0, 3)
+      .map((n) => {
+        const color = trainerColor(n);
+        return `<button class="entry" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong><span class="trainer-name"><i class="trainer-dot" style="background:${color}"></i>${esc(n.trainer || "Trainer not set")}</span>${n.company ? `<span>${esc(n.company)}</span>` : ""}${n.status ? `<span class="status-label">${esc(statusName(n.status))}</span>` : ""}</button>`;
+      })
+      .join(
+        "",
+      )}${items.length > 3 ? `<div class="more">+${items.length - 3} more</div>` : ""}</div></div>`;
+  }
+  $("#calendar").innerHTML = html;
+  const old = list.filter((n) => !n.dateKey);
+  $("#unscheduled").hidden = !old.length;
+  $("#unscheduledList").innerHTML = old
+    .map((n) => {
+      const color = trainerColor(n);
+      return `<button class="entry" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong><span class="trainer-name"><i class="trainer-dot" style="background:${color}"></i>${esc(n.trainer || "Trainer not set")}</span>${n.company ? `<span>${esc(n.company)}</span>` : ""}</button>`;
+    })
+    .join("");
+  bindCards();
+}
+function bindCards() {
+  document.querySelectorAll("[data-add]").forEach(
+    (b) =>
+      (b.onclick = (e) => {
+        e.stopPropagation();
+        openForm(null, b.dataset.add);
+      }),
+  );
+  document
+    .querySelectorAll("[data-id]")
+    .forEach((b) => (b.onclick = () => openForm(b.dataset.id)));
+  document.querySelectorAll(".day").forEach(
+    (d) =>
+      (d.onclick = (e) => {
+        if (e.target === d) openForm(null, d.dataset.date);
+      }),
+  );
+}
+function setVal(id, v) {
+  $(id).value = v || "";
+}
+function openForm(id = null, date = "") {
+  editingId = id;
+  const n = notes.find((x) => x.id === id);
+  $("#dialogTitle").textContent = n
+    ? "Edit training schedule"
+    : "Add training schedule";
+  setVal("#noteTitle", n?.title);
+  setVal("#noteTrainer", n?.trainer);
+  setVal("#noteColor", n?.color || "#2f78c4");
+  setVal("#noteCompany", n?.company);
+  setVal("#noteContact", n?.contact);
+  setVal("#notePhone", n?.phone);
+  setVal("#noteEmail", n?.email);
+  setVal("#noteLocation", n?.location);
+  setVal("#noteStatus", n?.status ?? "");
+  setVal("#noteDate", n?.dateKey || date || dateKey(new Date()));
+  setVal("#noteContent", n?.content);
+  $("#deleteNote").hidden = !n;
+  updateLinks();
+  renderHistory(n);
+  $("#noteDialog").showModal();
+  $("#noteTitle").focus();
+}
+function updateLinks() {
+  const company = $("#noteCompany").value.trim(),
+    location = $("#noteLocation").value.trim(),
+    mapQuery = [company, location].filter(Boolean).join(", "),
+    map = $("#mapLink");
+  map.hidden = !mapQuery;
+  map.href = mapQuery
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`
+    : "#";
+  const phone = $("#notePhone").value.replace(/\D/g, ""),
+    wa = $("#whatsappLink"),
+    title = $("#noteTitle").value.trim(),
+    contact = $("#noteContact").value.trim();
+  wa.hidden = !phone;
+  const message = `Hi${contact ? " " + contact : ""}, this is Howe from Accountsoft. I would like to confirm the training schedule for ${title || "the training programme"}.`;
+  wa.href = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+    : "#";
+}
+function renderHistory(current) {
+  const box = $("#history"),
+    company = current?.company?.trim().toLowerCase();
+  if (!company) {
+    box.hidden = true;
+    return;
+  }
+  const history = notes
+    .filter(
+      (n) => n.id !== current.id && n.company?.trim().toLowerCase() === company,
+    )
+    .sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
+  box.hidden = !history.length;
+  $("#historyList").innerHTML = history
+    .map(
+      (n) =>
+        `<div class="history-item"><strong>${esc(n.dateKey || "No date")} · ${esc(n.title)}</strong><br>${esc(statusName(n.status))}${n.content ? ` — ${esc(n.content)}` : ""}</div>`,
+    )
+    .join("");
+}
+async function saveCurrent(e) {
+  e.preventDefault();
+  const title = $("#noteTitle").value.trim(),
+    trainer = $("#noteTrainer").value.trim(),
+    date = $("#noteDate").value;
+  if (!title || !trainer || !date) {
+    (!title
+      ? $("#noteTitle")
+      : !trainer
+        ? $("#noteTrainer")
+        : $("#noteDate")
+    ).reportValidity();
+    return;
+  }
+  const data = {
+    title,
+    trainer,
+    color: $("#noteColor").value,
+    company: $("#noteCompany").value.trim(),
+    contact: $("#noteContact").value.trim(),
+    phone: $("#notePhone").value.trim(),
+    email: $("#noteEmail").value.trim(),
+    location: $("#noteLocation").value.trim(),
+    status: $("#noteStatus").value,
+    dateKey: date,
+    content: $("#noteContent").value.trim(),
+  };
+  try {
+    const saved = await api(
+      editingId ? `/api/notes/${editingId}` : "/api/notes",
+      { method: editingId ? "PUT" : "POST", body: JSON.stringify(data) },
+    );
+    if (editingId)
+      notes = notes.map((n) => (n.id === editingId ? normalise(saved) : n));
+    else notes.push(normalise(saved));
+    const [y, m] = date.split("-").map(Number);
+    view = new Date(y, m - 1, 1);
+    $("#noteDialog").close();
+    render();
+    showNotice("Training schedule saved and synced.");
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+async function deleteCurrent() {
+  if (!editingId || !confirm("Delete this training schedule?")) return;
+  try {
+    await api(`/api/notes/${editingId}`, { method: "DELETE" });
+    notes = notes.filter((n) => n.id !== editingId);
+    $("#noteDialog").close();
+    render();
+    showNotice("Training schedule deleted.");
+  } catch (err) {
+    showNotice(err.message, true);
+  }
+}
+function exportCsv() {
+  const headers = [
+      "Date",
+      "Trainer",
+      "Colour",
+      "Status",
+      "Title",
+      "Company",
+      "Contact",
+      "Phone",
+      "Email",
+      "Location",
+      "Details",
+    ],
+    rows = filtered().map((n) => [
+      n.dateKey,
+      n.trainer,
+      n.color,
+      statusName(n.status),
+      n.title,
+      n.company,
+      n.contact,
+      n.phone,
+      n.email,
+      n.location,
+      n.content,
+    ]);
+  const csv = [headers, ...rows]
+      .map((r) =>
+        r.map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\r\n"),
+    blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }),
+    a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Trainer-Schedule-${dateKey(new Date())}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("#add").onclick = () => openForm();
+$("#prev").onclick = () => {
+  view.setMonth(view.getMonth() - 1);
+  render();
+};
+$("#next").onclick = () => {
+  view.setMonth(view.getMonth() + 1);
+  render();
+};
+$("#today").onclick = () => {
+  view = new Date();
+  view.setDate(1);
+  render();
+};
+$("#monthPicker").onchange = (e) => {
+  const [y, m] = e.target.value.split("-").map(Number);
+  if (y && m) {
+    view = new Date(y, m - 1, 1);
+    render();
+  }
+};
+$("#search").oninput = render;
+$("#statusFilter").onchange = render;
+$("#exportCsv").onclick = exportCsv;
+$("#cancelNote").onclick = () => $("#noteDialog").close();
+$("#deleteNote").onclick = deleteCurrent;
+$("#saveNote").onclick = saveCurrent;
+[
+  "#noteCompany",
+  "#noteLocation",
+  "#notePhone",
+  "#noteTitle",
+  "#noteContact",
+  "#noteTrainer",
+].forEach((id) => $(id).addEventListener("input", updateLinks));
+$("#noteTrainer").addEventListener("change", () => {
+  if (editingId) return;
+  const name = $("#noteTrainer").value.trim().toLowerCase(),
+    previous = notes.find((n) => n.trainer?.trim().toLowerCase() === name);
+  if (previous) $("#noteColor").value = trainerColor(previous);
+});
+function registerTools() {
+  const ctx = document.modelContext;
+  if (!ctx?.registerTool) return;
+  try {
+    ctx.registerTool({
+      name: "create_training_schedule",
+      title: "Create training schedule",
+      description:
+        "Add a dated training programme for a trainer with their chosen colour.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          trainer: { type: "string" },
+          color: { type: "string" },
+          dateKey: { type: "string" },
+          company: { type: "string" },
+          contact: { type: "string" },
+          phone: { type: "string" },
+          status: {
+            type: "string",
+            enum: ["new", "in-progress", "urgent", "finished", "other"],
+          },
+          content: { type: "string" },
+        },
+        required: ["title", "trainer", "dateKey"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, untrustedContentHint: false },
+      async execute(input) {
+        if (!input?.title || !/^\d{4}-\d{2}-\d{2}$/.test(input.dateKey))
+          throw Error("Title and date are required");
+        const saved = await api("/api/notes", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+        notes.push(normalise(saved));
+        render();
+        return { id: saved.id, date: saved.dateKey };
+      },
+    });
+  } catch (error) {
+    console.debug("CRM tools unavailable", error);
+  }
+}
+
+async function signIn(email, password) {
+  const result = await request(
+    "/auth/v1/token?grant_type=password",
+    {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    },
+    false,
+  );
+  session = result;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(result));
+  $("#authGate").hidden = true;
+  $("#syncLabel").textContent = email;
+  await loadNotes();
+}
+
+async function restoreSession() {
+  try {
+    session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (!session?.access_token) return false;
+    const user = await request("/auth/v1/user");
+    $("#syncLabel").textContent = user.email || "Synced across devices";
+    $("#authGate").hidden = true;
+    return true;
+  } catch {
+    session = null;
+    localStorage.removeItem(SESSION_KEY);
+    return false;
+  }
+}
+
+$("#loginForm").onsubmit = async (event) => {
+  event.preventDefault();
+  $("#authError").textContent = "Signing in…";
+  try {
+    await signIn($("#loginEmail").value.trim(), $("#loginPassword").value);
+    $("#authError").textContent = "";
+  } catch (error) {
+    $("#authError").textContent = error.message;
+  }
+};
+
+$("#logout").onclick = async () => {
+  try {
+    if (session?.access_token)
+      await request("/auth/v1/logout", { method: "POST" });
+  } catch {}
+  session = null;
+  notes = [];
+  localStorage.removeItem(SESSION_KEY);
+  $("#authGate").hidden = false;
+  $("#loginPassword").value = "";
+};
+
+async function start() {
+  registerTools();
+  if (await restoreSession()) await loadNotes();
+  else $("#authGate").hidden = false;
+}
+
+start();

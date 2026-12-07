@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#142b4a" />
+    <meta
+      name="description"
+      content="A simple monthly CRM calendar saved on this device."
+    />
+    <title>My CRM Calendar</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23142b4a'/%3E%3Crect x='12' y='16' width='40' height='36' rx='5' fill='%23fff'/%3E%3Cpath d='M12 25h40' stroke='%23f29a2e' stroke-width='6'/%3E%3Cpath d='M22 10v12M42 10v12' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --navy: #142b4a;
+        --blue: #2768aa;
+        --orange: #f29a2e;
+        --ink: #182333;
+        --muted: #6c7785;
+        --line: #dce3eb;
+        --bg: #f2f5f8;
+        --white: #fff;
+        --today: #fff4df;
+        --shadow: 0 7px 24px rgba(20, 43, 74, 0.09);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.4 Inter,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 24px;
+        background: var(--navy);
+        color: #fff;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .logo {
+        width: 38px;
+        height: 38px;
+        padding: 8px;
+        border-radius: 10px;
+        background: var(--orange);
+      }
+      h1 {
+        font-size: 1.22rem;
+        margin: 0;
+      }
+      .saved {
+        font-size: 0.86rem;
+        color: #cdd8e6;
+      }
+      .account-area { display:flex; align-items:center; gap:10px; }
+      .header-button { border:1px solid rgba(255,255,255,.38); background:transparent; color:#fff; border-radius:8px; padding:7px 10px; }
+      .auth-gate { position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:20px; background:linear-gradient(145deg,#142b4a,#2768aa); }
+      .auth-gate[hidden] { display:none; }
+      .auth-card { width:min(430px,100%); padding:30px; border-radius:18px; background:#fff; box-shadow:0 22px 70px rgba(0,0,0,.3); }
+      .auth-card h2 { margin:0 0 6px; font-size:1.55rem; }
+      .auth-card p { margin:0 0 22px; color:var(--muted); }
+      .auth-card label { display:block; margin:13px 0 5px; font-weight:750; }
+      .auth-card input { width:100%; min-height:46px; border:1px solid #cbd4df; border-radius:9px; padding:10px 12px; }
+      .auth-card button { width:100%; margin-top:18px; }
+      .auth-error { min-height:22px; margin-top:12px; color:#b42f2f; }
+      main {
+        max-width: 1480px;
+        margin: auto;
+        padding: 20px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+      .month-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .month-title {
+        min-width: 190px;
+        text-align: center;
+        font-size: 1.35rem;
+        font-weight: 800;
+      }
+      .month-picker {
+        height: 42px;
+        border: 1px solid #cbd4df;
+        background: #fff;
+        border-radius: 9px;
+        padding: 0 9px;
+        color: #334154;
+      }
+      .icon-btn,
+      .secondary {
+        border: 1px solid #cbd4df;
+        background: #fff;
+        border-radius: 9px;
+        color: #334154;
+      }
+      .icon-btn {
+        width: 42px;
+        height: 42px;
+        font-size: 1.35rem;
+      }
+      .secondary {
+        padding: 10px 14px;
+      }
+      .primary {
+        border: 0;
+        border-radius: 9px;
+        padding: 11px 17px;
+        background: var(--orange);
+        color: #182333;
+        font-weight: 800;
+      }
+      .primary:hover {
+        background: #ffab42;
+      }
+      .dashboard {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(120px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .metric {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        box-shadow: var(--shadow);
+      }
+      .metric span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+      .metric strong {
+        display: block;
+        font-size: 1.65rem;
+        margin-top: 2px;
+      }
+      .metric.urgent strong,
+      .metric.overdue strong {
+        color: #c93636;
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: minmax(220px, 1fr) 180px auto;
+        gap: 9px;
+        margin-bottom: 14px;
+      }
+      .filters input,
+      .filters select {
+        min-height: 42px;
+        border: 1px solid #cbd4df;
+        border-radius: 9px;
+        background: #fff;
+        padding: 0 12px;
+      }
+      .history {
+        border-top: 1px solid var(--line);
+        margin-top: 14px;
+        padding-top: 12px;
+      }
+      .history h3 {
+        font-size: 0.9rem;
+        margin: 0 0 8px;
+      }
+      .history-list {
+        display: grid;
+        gap: 6px;
+        max-height: 130px;
+        overflow: auto;
+      }
+      .history-item {
+        background: #f3f6f9;
+        border-radius: 7px;
+        padding: 7px 9px;
+        font-size: 0.78rem;
+      }
+      .whatsapp {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        border-radius: 8px;
+        padding: 9px 12px;
+        background: #dcf8e7;
+        color: #176f3b;
+        font-weight: 750;
+        font-size: 0.88rem;
+      }
+      .notice {
+        display: none;
+        margin-bottom: 12px;
+        border-radius: 9px;
+        padding: 10px 12px;
+        background: #fff1d8;
+        color: #775018;
+      }
+      .notice.show {
+        display: block;
+      }
+      .calendar-shell {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .weekdays,
+      .calendar {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      .weekdays div {
+        padding: 10px;
+        text-align: center;
+        background: #e8edf3;
+        color: #586574;
+        font-size: 0.82rem;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+      .day {
+        min-height: 142px;
+        padding: 8px;
+        border-right: 1px solid var(--line);
+        border-top: 1px solid var(--line);
+        background: #fff;
+        overflow: hidden;
+      }
+      .day:nth-child(7n) {
+        border-right: 0;
+      }
+      .day.out {
+        background: #f7f8fa;
+        color: #a7afb9;
+      }
+      .day.today {
+        background: var(--today);
+      }
+      .day-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 7px;
+      }
+      .day-number {
+        display: grid;
+        place-items: center;
+        width: 29px;
+        height: 29px;
+        border-radius: 50%;
+        font-weight: 750;
+      }
+      .today .day-number {
+        background: var(--orange);
+        color: #15243a;
+      }
+      .add-day {
+        border: 0;
+        background: transparent;
+        color: #718095;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        font-size: 1.1rem;
+      }
+      .add-day:hover {
+        background: #edf2f7;
+        color: var(--blue);
+      }
+      .entries {
+        display: grid;
+        gap: 5px;
+      }
+      .entry {
+        border: 0;
+        border-left: 4px solid var(--blue);
+        border-radius: 5px;
+        background: #eaf2fb;
+        padding: 6px 7px;
+        text-align: left;
+        color: var(--ink);
+        font-size: 0.76rem;
+        line-height: 1.25;
+        overflow: hidden;
+      }
+      .entry strong,
+      .entry span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .entry span {
+        color: #5d6a79;
+        margin-top: 2px;
+      }
+      .entry:hover {
+        background: #daeafb;
+      }
+      .trainer-name {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: #344052 !important;
+      }
+      .trainer-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex: 0 0 auto;
+      }
+      .optional {
+        color: #8a939f;
+        font-weight: 500;
+      }
+      .entry.status-new {
+        border-left-color: #e4b321;
+        background: #fff6c9;
+      }
+      .entry.status-in-progress {
+        border-left-color: #ef8f24;
+        background: #fff0dc;
+      }
+      .entry.status-urgent {
+        border-left-color: #d94343;
+        background: #ffe4e4;
+      }
+      .entry.status-finished {
+        border-left-color: #2f78c4;
+        background: #e4f0ff;
+      }
+      .entry.status-other {
+        border-left-color: #3a9b62;
+        background: #e2f5e9;
+      }
+      .status-label {
+        font-size: 0.68rem;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+      .more {
+        font-size: 0.73rem;
+        color: var(--muted);
+        padding: 2px 6px;
+      }
+      .unscheduled {
+        margin-top: 16px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .unscheduled h2 {
+        margin: 0 0 9px;
+        font-size: 1rem;
+      }
+      .unscheduled-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      .unscheduled .entry {
+        min-width: 170px;
+        max-width: 260px;
+      }
+      dialog {
+        border: 0;
+        border-radius: 16px;
+        padding: 0;
+        max-width: 510px;
+        width: calc(100% - 28px);
+        box-shadow: 0 25px 75px rgba(10, 27, 48, 0.3);
+      }
+      dialog::backdrop {
+        background: rgba(10, 25, 43, 0.5);
+      }
+      .modal {
+        padding: 22px;
+      }
+      .modal h2 {
+        margin: 0 0 16px;
+        font-size: 1.15rem;
+      }
+      .fields {
+        display: grid;
+        gap: 11px;
+      }
+      .field {
+        display: grid;
+        gap: 5px;
+      }
+      .field label {
+        font-size: 0.82rem;
+        font-weight: 750;
+        color: #52606f;
+      }
+      .field input,
+      .field select,
+      .field textarea {
+        width: 100%;
+        border: 1px solid #cbd4de;
+        border-radius: 9px;
+        padding: 11px 12px;
+        color: var(--ink);
+      }
+      .field textarea {
+        min-height: 100px;
+        resize: vertical;
+      }
+      .field input:focus,
+      .field select:focus,
+      .field textarea:focus {
+        outline: 3px solid rgba(39, 104, 170, 0.18);
+        border-color: var(--blue);
+      }
+      .modal-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .right-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .danger {
+        border: 0;
+        background: #fff0f0;
+        color: #b33232;
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .map {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        margin-top: 5px;
+        border-radius: 8px;
+        padding: 9px 12px;
+        background: #e9f2fb;
+        color: #245b91;
+        font-weight: 750;
+        font-size: 0.88rem;
+      }
+      @media (max-width: 800px) {
+        main {
+          padding: 14px;
+        }
+        .topbar {
+          align-items: stretch;
+          flex-direction: column;
+        }
+        .dashboard {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .filters {
+          grid-template-columns: 1fr;
+        }
+        .month-nav {
+          justify-content: space-between;
+        }
+        .month-title {
+          min-width: auto;
+        }
+        .calendar-shell {
+          overflow-x: auto;
+        }
+        .weekdays,
+        .calendar {
+          min-width: 780px;
+        }
+        .day {
+          min-height: 128px;
+        }
+        header {
+          padding: 15px;
+        }
+        .saved span {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="#fff"
+            d="M6 2h2v3h8V2h2v3h1a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h1V2Zm14 9H4v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8Z"
+          />
+        </svg>
+        <h1>Trainer Schedule Calendar</h1>
+      </div>
+      <div class="account-area">
+        <div class="saved">✓ <span id="syncLabel">Synced across your devices</span></div>
+        <button class="header-button" id="logout" type="button">Log out</button>
+      </div>
+    </header>
+    <section class="auth-gate" id="authGate">
+      <form class="auth-card" id="loginForm">
+        <h2>Trainer CRM Login</h2>
+        <p>Sign in to view and update the shared training schedule.</p>
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required />
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required />
+        <button class="primary" type="submit">Sign in</button>
+        <div class="auth-error" id="authError" role="alert"></div>
+      </form>
+    </section>
+    <main>
+      <div class="topbar">
+        <div class="month-nav">
+          <button class="icon-btn" id="prev" aria-label="Previous month">
+            ‹
+          </button>
+          <div class="month-title" id="monthTitle"></div>
+          <button class="icon-btn" id="next" aria-label="Next month">›</button
+          ><input
+            class="month-picker"
+            id="monthPicker"
+            type="month"
+            aria-label="Choose month"
+          /><button class="secondary" id="today">Today</button>
+        </div>
+        <button class="primary" id="add">+ Add training</button>
+      </div>
+      <div class="notice" id="notice"></div>
+      <section class="dashboard" aria-label="Training summary">
+        <div class="metric">
+          <span>Total training</span><strong id="countTotal">0</strong>
+        </div>
+        <div class="metric">
+          <span>This month</span><strong id="countNew">0</strong>
+        </div>
+        <div class="metric">
+          <span>Upcoming</span><strong id="countProgress">0</strong>
+        </div>
+        <div class="metric urgent">
+          <span>With trainer</span><strong id="countUrgent">0</strong>
+        </div>
+        <div class="metric overdue">
+          <span>Past training</span><strong id="countOverdue">0</strong>
+        </div>
+      </section>
+      <section class="filters" aria-label="Search and filters">
+        <input
+          id="search"
+          type="search"
+          placeholder="Search trainer, programme, company or location"
+        />
+        <select id="statusFilter">
+          <option value="all">All statuses</option>
+          <option value="">No status</option>
+          <option value="new">New</option>
+          <option value="in-progress">In Progress</option>
+          <option value="urgent">Urgent</option>
+          <option value="finished">Finished</option>
+          <option value="other">Other</option>
+        </select>
+        <button class="secondary" id="exportCsv" type="button">
+          Export to Excel
+        </button>
+      </section>
+      <section class="calendar-shell" aria-label="Trainer schedule calendar">
+        <div class="weekdays">
+          <div>Mon</div>
+          <div>Tue</div>
+          <div>Wed</div>
+          <div>Thu</div>
+          <div>Fri</div>
+          <div>Sat</div>
+          <div>Sun</div>
+        </div>
+        <div class="calendar" id="calendar"></div>
+      </section>
+      <section class="unscheduled" id="unscheduled" hidden>
+        <h2>Unscheduled notes</h2>
+        <div class="unscheduled-list" id="unscheduledList"></div>
+      </section>
+    </main>
+    <dialog id="noteDialog">
+      <form class="modal" method="dialog">
+        <h2 id="dialogTitle">Add training schedule</h2>
+        <div class="fields">
+          <div class="field">
+            <label for="noteTitle">Training programme *</label
+            ><input
+              id="noteTitle"
+              maxlength="80"
+              required
+              placeholder="e.g. AutoCount Accounting Training"
+            />
+          </div>
+          <div class="field">
+            <label for="noteTrainer">Trainer name *</label>
+            <input
+              id="noteTrainer"
+              maxlength="100"
+              required
+              placeholder="e.g. BossShim"
+            />
+          </div>
+          <div class="field">
+            <label for="noteColor">Trainer colour *</label>
+            <select id="noteColor">
+              <option value="#2f78c4">Blue</option>
+              <option value="#d94343">Red</option>
+              <option value="#ef8f24">Orange</option>
+              <option value="#e4b321">Yellow</option>
+              <option value="#3a9b62">Green</option>
+              <option value="#7c5ac7">Purple</option>
+              <option value="#d9579b">Pink</option>
+              <option value="#159a9c">Teal</option>
+              <option value="#7b8794">Grey</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="noteCompany">Company name</label
+            ><input
+              id="noteCompany"
+              maxlength="100"
+              placeholder="e.g. Accountsoft Enterprise"
+            /><a
+              class="map"
+              id="mapLink"
+              href="#"
+              target="_blank"
+              rel="noopener"
+              hidden
+              >📍 Search on Google Maps</a
+            >
+          </div>
+          <div class="field">
+            <label for="noteContact">Contact person</label
+            ><input
+              id="noteContact"
+              maxlength="100"
+              placeholder="e.g. Mr Lee"
+            />
+          </div>
+          <div class="field">
+            <label for="notePhone">WhatsApp / phone number</label
+            ><input
+              id="notePhone"
+              maxlength="30"
+              inputmode="tel"
+              placeholder="e.g. 60123456789"
+            />
+          </div>
+          <div class="field">
+            <label for="noteEmail"
+              >Email <span class="optional">(Optional)</span></label
+            ><input
+              id="noteEmail"
+              maxlength="120"
+              type="email"
+              placeholder="e.g. lee@company.com"
+            />
+          </div>
+          <div class="field">
+            <label for="noteLocation"
+              >Location / address
+              <span class="optional">(Optional)</span></label
+            ><input
+              id="noteLocation"
+              maxlength="180"
+              placeholder="e.g. The NorthBank, Kuching"
+            />
+          </div>
+          <div class="field">
+            <label for="noteStatus"
+              >Status <span class="optional">(Optional)</span></label
+            ><select id="noteStatus">
+              <option value="">No status</option>
+              <option value="new">New — Yellow</option>
+              <option value="in-progress">In Progress — Orange</option>
+              <option value="urgent">Urgent — Red</option>
+              <option value="finished">Finished — Blue</option>
+              <option value="other">Other — Green</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="noteDate">Date *</label
+            ><input id="noteDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="noteContent">Content / follow-up details</label
+            ><textarea
+              id="noteContent"
+              maxlength="500"
+              placeholder="What needs to be done?"
+            ></textarea>
+          </div>
+          <div class="history" id="history" hidden>
+            <h3>Training history</h3>
+            <div class="history-list" id="historyList"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="danger" id="deleteNote" type="button" hidden>
+            Delete
+          </button>
+          <div class="right-actions">
+            <a
+              class="whatsapp"
+              id="whatsappLink"
+              href="#"
+              target="_blank"
+              rel="noopener"
+              hidden
+              >WhatsApp</a
+            >
+            <button class="secondary" id="cancelNote" type="button">
+              Cancel</button
+            ><button class="primary" id="saveNote" value="default">Save</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <script type="text/plain" id="legacy-script">
+      const KEY = "howe-work-board-v1",
+        pad = (n) => String(n).padStart(2, "0"),
+        dateKey = (d) =>
+          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      let notes = load(),
+        view = new Date(),
+        editingId = null;
+      view.setDate(1);
+      function load() {
+        try {
+          return (JSON.parse(localStorage.getItem(KEY)) || []).map((n) =>
+            n.title
+              ? { status: "new", location: "", ...n }
+              : {
+                  ...n,
+                  title: n.text || "Untitled note",
+                  content: "",
+                  company: "",
+                  location: "",
+                  status: "new",
+                },
+          );
+        } catch {
+          return [];
+        }
+      }
+      function save() {
+        localStorage.setItem(KEY, JSON.stringify(notes));
+      }
+      const esc = (s) =>
+        String(s || "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      function render() {
+        document.querySelector("#monthTitle").textContent =
+          view.toLocaleDateString("en-MY", { month: "long", year: "numeric" });
+        const first = new Date(view.getFullYear(), view.getMonth(), 1),
+          offset = (first.getDay() + 6) % 7,
+          start = new Date(view.getFullYear(), view.getMonth(), 1 - offset),
+          today = dateKey(new Date());
+        let html = "";
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(start);
+          d.setDate(start.getDate() + i);
+          const key = dateKey(d),
+            items = notes.filter((n) => n.dateKey === key);
+          html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div><div class="entries">${items
+            .slice(0, 3)
+            .map(
+              (n) =>
+                `<button class="entry status-${n.status || "new"}" data-id="${n.id}"><strong>${esc(n.title)}</strong>${n.company ? `<span>${esc(n.company)}</span>` : ""}<span class="status-label">${esc(statusName(n.status))}</span></button>`,
+            )
+            .join(
+              "",
+            )}${items.length > 3 ? `<div class="more">+${items.length - 3} more</div>` : ""}</div></div>`;
+        }
+        document.querySelector("#calendar").innerHTML = html;
+        const old = notes.filter((n) => !n.dateKey);
+        document.querySelector("#unscheduled").hidden = !old.length;
+        document.querySelector("#unscheduledList").innerHTML = old
+          .map(
+            (n) =>
+              `<button class="entry status-${n.status || "new"}" data-id="${n.id}"><strong>${esc(n.title)}</strong>${n.company ? `<span>${esc(n.company)}</span>` : ""}<span class="status-label">${esc(statusName(n.status))}</span></button>`,
+          )
+          .join("");
+        bind();
+      }
+      function statusName(status) {
+        return (
+          {
+            new: "New",
+            "in-progress": "In Progress",
+            urgent: "Urgent",
+            finished: "Finished",
+            other: "Other",
+          }[status] || "New"
+        );
+      }
+      function bind() {
+        document.querySelectorAll("[data-add]").forEach(
+          (b) =>
+            (b.onclick = (e) => {
+              e.stopPropagation();
+              openForm(null, b.dataset.add);
+            }),
+        );
+        document
+          .querySelectorAll("[data-id]")
+          .forEach((b) => (b.onclick = () => openForm(b.dataset.id)));
+        document.querySelectorAll(".day").forEach(
+          (d) =>
+            (d.onclick = (e) => {
+              if (e.target === d) openForm(null, d.dataset.date);
+            }),
+        );
+      }
+      function openForm(id = null, date = "") {
+        editingId = id;
+        const n = notes.find((x) => x.id === id);
+        document.querySelector("#dialogTitle").textContent = n
+          ? "Edit CRM note"
+          : "Add CRM note";
+        document.querySelector("#noteTitle").value = n?.title || "";
+        document.querySelector("#noteCompany").value = n?.company || "";
+        document.querySelector("#noteLocation").value = n?.location || "";
+        document.querySelector("#noteStatus").value = n?.status || "new";
+        document.querySelector("#noteDate").value =
+          n?.dateKey || date || dateKey(new Date());
+        document.querySelector("#noteContent").value = n?.content || "";
+        document.querySelector("#deleteNote").hidden = !n;
+        updateMap();
+        document.querySelector("#noteDialog").showModal();
+        document.querySelector("#noteTitle").focus();
+      }
+      function updateMap() {
+        const company = document.querySelector("#noteCompany").value.trim(),
+          location = document.querySelector("#noteLocation").value.trim(),
+          link = document.querySelector("#mapLink");
+        const query = [company, location].filter(Boolean).join(", ");
+        link.hidden = !query;
+        link.href = query
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+          : "#";
+      }
+      document
+        .querySelector("#noteCompany")
+        .addEventListener("input", updateMap);
+      document
+        .querySelector("#noteLocation")
+        .addEventListener("input", updateMap);
+      document.querySelector("#cancelNote").onclick = () =>
+        document.querySelector("#noteDialog").close();
+      document.querySelector("#add").onclick = () => openForm();
+      document.querySelector("#prev").onclick = () => {
+        view.setMonth(view.getMonth() - 1);
+        render();
+      };
+      document.querySelector("#next").onclick = () => {
+        view.setMonth(view.getMonth() + 1);
+        render();
+      };
+      document.querySelector("#today").onclick = () => {
+        view = new Date();
+        view.setDate(1);
+        render();
+      };
+      document.querySelector("#saveNote").onclick = (e) => {
+        const title = document.querySelector("#noteTitle").value.trim(),
+          date = document.querySelector("#noteDate").value;
+        if (!title || !date) {
+          e.preventDefault();
+          return;
+        }
+        const data = {
+          title,
+          company: document.querySelector("#noteCompany").value.trim(),
+          location: document.querySelector("#noteLocation").value.trim(),
+          status: document.querySelector("#noteStatus").value,
+          dateKey: date,
+          content: document.querySelector("#noteContent").value.trim(),
+        };
+        if (editingId) {
+          const n = notes.find((x) => x.id === editingId);
+          Object.assign(n, data);
+        } else
+          notes.push({
+            id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+            ...data,
+          });
+        save();
+        const [y, m] = date.split("-").map(Number);
+        view = new Date(y, m - 1, 1);
+        render();
+      };
+      document.querySelector("#deleteNote").onclick = () => {
+        if (editingId && confirm("Delete this CRM note?")) {
+          notes = notes.filter((n) => n.id !== editingId);
+          save();
+          render();
+        }
+      };
+      function registerTools() {
+        const ctx = document.modelContext;
+        if (!ctx?.registerTool) return;
+        try {
+          ctx.registerTool({
+            name: "add_crm_note",
+            title: "Add CRM note",
+            description:
+              "Add a dated customer follow-up note to the CRM calendar.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                date: { type: "string" },
+                company: { type: "string" },
+                location: { type: "string" },
+                status: {
+                  type: "string",
+                  enum: ["new", "in-progress", "urgent", "finished", "other"],
+                },
+                content: { type: "string" },
+              },
+              required: ["title", "date"],
+              additionalProperties: false,
+            },
+            annotations: { readOnlyHint: false, untrustedContentHint: false },
+            execute(input) {
+              if (
+                !input?.title?.trim() ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(input.date)
+              )
+                throw Error(
+                  "A title and date in YYYY-MM-DD format are required",
+                );
+              const n = {
+                id: crypto.randomUUID
+                  ? crypto.randomUUID()
+                  : Date.now().toString(),
+                title: input.title.trim().slice(0, 80),
+                dateKey: input.date,
+                company: String(input.company || "")
+                  .trim()
+                  .slice(0, 100),
+                location: String(input.location || "")
+                  .trim()
+                  .slice(0, 180),
+                status: [
+                  "new",
+                  "in-progress",
+                  "urgent",
+                  "finished",
+                  "other",
+                ].includes(input.status)
+                  ? input.status
+                  : "new",
+                content: String(input.content || "")
+                  .trim()
+                  .slice(0, 500),
+              };
+              notes.push(n);
+              save();
+              render();
+              return { id: n.id, date: n.dateKey };
+            },
+          });
+        } catch (err) {
+          console.debug("Calendar tools unavailable", err);
+        }
+      }
+      registerTools();
+      render();
+    </script>
+    <script src="./app.js"></script>
+  </body>
+</html>

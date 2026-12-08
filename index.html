@@ -647,7 +647,7 @@
               placeholder="e.g. AutoCount Accounting Training"
             />
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteTrainer">Trainer name *</label>
             <input
               id="noteTrainer"
@@ -656,7 +656,7 @@
               placeholder="e.g. BossShim"
             />
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteColor">Trainer colour *</label>
             <select id="noteColor">
               <option value="#2f78c4">Blue</option>
@@ -670,7 +670,7 @@
               <option value="#7b8794">Grey</option>
             </select>
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteCompany">Company name</label
             ><input
               id="noteCompany"
@@ -686,7 +686,7 @@
               >📍 Search on Google Maps</a
             >
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteContact">Contact person</label
             ><input
               id="noteContact"
@@ -694,7 +694,7 @@
               placeholder="e.g. Mr Lee"
             />
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="notePhone">WhatsApp / phone number</label
             ><input
               id="notePhone"
@@ -703,7 +703,7 @@
               placeholder="e.g. 60123456789"
             />
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteEmail"
               >Email <span class="optional">(Optional)</span></label
             ><input
@@ -713,7 +713,7 @@
               placeholder="e.g. lee@company.com"
             />
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteLocation"
               >Location / address
               <span class="optional">(Optional)</span></label
@@ -723,7 +723,7 @@
               placeholder="e.g. The NorthBank, Kuching"
             />
           </div>
-          <div class="field">
+          <div class="field profile-extra">
             <label for="noteStatus"
               >Status <span class="optional">(Optional)</span></label
             ><select id="noteStatus">
@@ -747,7 +747,7 @@
               placeholder="What needs to be done?"
             ></textarea>
           </div>
-          <div class="history" id="history" hidden>
+          <div class="history profile-extra" id="history" hidden>
             <h3>Training history</h3>
             <div class="history-list" id="historyList"></div>
           </div>
@@ -802,6 +802,14 @@
               <option value="#d9579b">Pink</option><option value="#159a9c">Teal</option>
               <option value="#7b8794">Grey</option>
             </select>
+          </div>
+          <div class="field">
+            <label for="adminTrainerCompany">Company name <span class="optional">(Admin only)</span></label>
+            <input id="adminTrainerCompany" maxlength="120" placeholder="e.g. Accountsoft Enterprise" />
+          </div>
+          <div class="field">
+            <label for="adminTrainerWhatsapp">WhatsApp number <span class="optional">(Admin only)</span></label>
+            <input id="adminTrainerWhatsapp" maxlength="30" inputmode="tel" placeholder="e.g. 60123456789" />
           </div>
           <div class="field">
             <label>Assigned training types</label>
@@ -1094,6 +1102,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261208-61"></script>
+    <script src="./app.js?v=20261208-63"></script>
   </body>
 </html>

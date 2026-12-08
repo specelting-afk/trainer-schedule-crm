@@ -376,6 +376,9 @@ function openForm(id = null, date = "") {
   setVal("#noteStatus", n?.status ?? "");
   setVal("#noteDate", n?.dateKey || date || dateKey(new Date()));
   setVal("#noteContent", n?.content);
+  document.querySelectorAll(".profile-extra").forEach((field) => {
+    field.hidden = !isAdmin;
+  });
   const editFields = [
     "#noteTitle", "#noteTrainer", "#noteColor", "#noteCompany",
     "#noteContact", "#notePhone", "#noteEmail", "#noteLocation",
@@ -416,6 +419,10 @@ function updateLinks() {
 function renderHistory(current) {
   const box = $("#history"),
     company = current?.company?.trim().toLowerCase();
+  if (!isAdmin) {
+    box.hidden = true;
+    return;
+  }
   if (!company) {
     box.hidden = true;
     return;
@@ -746,13 +753,15 @@ function fillSelectedTrainer() {
   $("#adminTrainerCode").value = trainer.trainer_code || "";
   $("#adminTrainerName").value = trainer.name || "";
   $("#adminTrainerColor").value = trainer.color || "#2f78c4";
+  $("#adminTrainerCompany").value = trainer.trainer_private_details?.company_name || "";
+  $("#adminTrainerWhatsapp").value = trainer.trainer_private_details?.whatsapp_number || "";
   $("#adminPassword").value = "";
   $("#adminPasswordConfirm").value = "";
   renderTypeOptions((trainer.trainer_training_types || []).map((row) => row.training_type));
 }
 async function loadAdminTrainers() {
   adminTrainers = await request(
-    "/rest/v1/trainers?select=id,name,color,trainer_code,user_id,trainer_training_types(training_type)&order=name.asc",
+    "/rest/v1/trainers?select=id,name,color,trainer_code,user_id,trainer_training_types(training_type),trainer_private_details(company_name,whatsapp_number)&order=name.asc",
   );
   $("#adminTrainerSelect").innerHTML = adminTrainers.map((trainer) =>
     `<option value="${trainer.id}">${esc(trainer.name)} — ${esc(trainer.trainer_code || "No ID")}</option>`,
@@ -814,6 +823,8 @@ $("#adminTrainerForm").onsubmit = async (event) => {
       trainerId: trainerCode,
       name,
       color,
+      companyName: $("#adminTrainerCompany").value.trim(),
+      whatsappNumber: $("#adminTrainerWhatsapp").value.trim(),
       trainingTypes: selectedTrainingTypes(),
       newPassword: newPassword || undefined,
     });

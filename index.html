@@ -104,12 +104,29 @@
         background: #f5f7f9;
         scrollbar-gutter: stable;
       }
-      .notification-item { width:100%; border:1px solid #d9e1e9; border-left:5px solid #e4b321; border-radius:9px; padding:10px 11px; background:#fff; text-align:left; color:var(--ink); }
+      .notification-item { width:100%; display:grid; grid-template-columns:105px minmax(0,1fr); gap:14px; align-items:stretch; border:1px solid #d9e1e9; border-left:5px solid #e4b321; border-radius:10px; padding:0; background:#fff; text-align:left; color:var(--ink); overflow:hidden; }
       .notification-item.approved { border-left-color:#3a9b62; }
       .notification-item.rejected { border-left-color:#d94343; }
-      .notification-item strong, .notification-item span { display:block; }
-      .notification-item span { margin-top:3px; color:var(--muted); font-size:.78rem; }
+      .notification-date { display:grid; place-items:center; align-content:center; min-height:98px; padding:10px 8px; background:#edf2f7; color:#26384d; text-align:center; }
+      .notification-day { display:block; font-size:1.85rem; line-height:1; font-weight:850; }
+      .notification-month { display:block; margin-top:4px; font-size:.76rem; font-weight:850; letter-spacing:.08em; }
+      .notification-year { display:block; margin-top:1px; font-size:.7rem; color:#748194; }
+      .notification-range { display:block; margin-top:5px; font-size:.68rem; color:#526477; font-weight:750; }
+      .notification-content { min-width:0; padding:12px 12px 12px 0; }
+      .notification-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+      .notification-topic { display:block; font-size:1rem; line-height:1.25; font-weight:850; overflow-wrap:anywhere; }
+      .notification-status { flex:0 0 auto; border-radius:999px; padding:3px 8px; background:#fff1c7; color:#855d00; font-size:.68rem; font-weight:850; }
+      .notification-item.approved .notification-status { background:#dff5e7; color:#17653a; }
+      .notification-item.rejected .notification-status { background:#ffe1e1; color:#9a2929; }
+      .notification-duration { display:block; margin-top:6px; color:var(--muted); font-size:.78rem; }
+      .notification-reason { display:block; margin-top:8px; padding:8px 9px; border-radius:7px; background:#fff0f0; color:#922b2b; font-size:.92rem; line-height:1.35; font-weight:750; }
       .notification-empty { display:grid; place-items:center; min-height:100%; padding:22px; text-align:center; color:var(--muted); border-radius:9px; }
+      @media (max-width:520px) {
+        .notification-item { grid-template-columns:82px minmax(0,1fr); gap:10px; }
+        .notification-day { font-size:1.55rem; }
+        .notification-heading { display:block; }
+        .notification-status { display:inline-block; margin-top:5px; }
+      }
       .auth-gate { position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:20px; background:linear-gradient(145deg,#142b4a,#2768aa); }
       .auth-gate[hidden] { display:none; }
       .auth-card { width:min(430px,100%); padding:30px; border-radius:18px; background:#fff; box-shadow:0 22px 70px rgba(0,0,0,.3); }
@@ -1182,6 +1199,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261208-66"></script>
+    <script src="./app.js?v=20261208-68"></script>
   </body>
 </html>

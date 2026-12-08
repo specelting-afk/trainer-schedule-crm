@@ -373,6 +373,23 @@ function relevantNotifications() {
     ),
   );
 }
+function notificationDateHtml(note) {
+  const parse = (value) => {
+    const [year, month, day] = String(value || "").split("-").map(Number);
+    const date = new Date(year, (month || 1) - 1, day || 1);
+    return {
+      day: pad(day || 1),
+      month: date.toLocaleDateString("en-MY", { month: "short" }).toUpperCase(),
+      year: String(year || ""),
+    };
+  };
+  const start = parse(note.dateKey);
+  const end = parse(note.endDate || note.dateKey);
+  const range = note.endDate && note.endDate !== note.dateKey
+    ? `<span class="notification-range">TO ${esc(end.day)} ${esc(end.month)}${end.year !== start.year ? ` ${esc(end.year)}` : ""}</span>`
+    : "";
+  return `<div class="notification-date"><span class="notification-day">${esc(start.day)}</span><span class="notification-month">${esc(start.month)}</span><span class="notification-year">${esc(start.year)}</span>${range}</div>`;
+}
 function renderNotifications() {
   const items = relevantNotifications();
   const attention = isAdmin
@@ -386,7 +403,7 @@ function renderNotifications() {
     : "My training status";
   $("#notificationList").innerHTML = items.length
     ? items.map((note) =>
-        `<button class="notification-item ${esc(note.approvalStatus)}" type="button" data-notification-id="${note.id}"><strong>${esc(note.title)}</strong><span>${esc(note.dateKey)}${note.endDate !== note.dateKey ? ` to ${esc(note.endDate)}` : ""} · ${esc(approvalName(note.approvalStatus))}</span>${note.approvalStatus === "rejected" && note.rejectionReason ? `<span>Reason: ${esc(note.rejectionReason)}</span>` : ""}</button>`,
+        `<button class="notification-item ${esc(note.approvalStatus)}" type="button" data-notification-id="${note.id}">${notificationDateHtml(note)}<div class="notification-content"><div class="notification-heading"><strong class="notification-topic">${esc(note.title)}</strong><span class="notification-status">${esc(approvalName(note.approvalStatus))}</span></div><span class="notification-duration">${esc(durationLabel(note))}</span>${note.approvalStatus === "rejected" && note.rejectionReason ? `<span class="notification-reason">Reason: ${esc(note.rejectionReason)}</span>` : ""}</div></button>`,
       ).join("")
     : '<div class="notification-empty">No training notifications.</div>';
   document.querySelectorAll("[data-notification-id]").forEach((button) => {

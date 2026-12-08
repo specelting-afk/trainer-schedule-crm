@@ -84,6 +84,7 @@
       }
       .account-area { display:flex; align-items:center; gap:8px; }
       .header-button { border:1px solid rgba(255,255,255,.38); background:transparent; color:#fff; border-radius:7px; padding:5px 9px; font-size:.82rem; }
+      .admin-button { border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.09); }
       .auth-gate { position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:20px; background:linear-gradient(145deg,#142b4a,#2768aa); }
       .auth-gate[hidden] { display:none; }
       .auth-card { width:min(430px,100%); padding:30px; border-radius:18px; background:#fff; box-shadow:0 22px 70px rgba(0,0,0,.3); }
@@ -470,6 +471,8 @@
         border-radius: 8px;
         padding: 10px 12px;
       }
+      .admin-message { min-height:22px; margin-top:10px; font-size:.88rem; }
+      .view-note { margin:-6px 0 12px; padding:8px 10px; border-radius:8px; background:#eef4fa; color:#35516f; font-size:.84rem; }
       .map {
         display: inline-flex;
         align-items: center;
@@ -540,6 +543,7 @@
       </div>
       <div class="account-area">
         <div class="saved">✓ <span id="syncLabel">Synced across your devices</span></div>
+        <button class="header-button admin-button" id="manageTrainers" type="button" hidden>Manage trainers</button>
         <button class="header-button" id="logout" type="button">Log out</button>
       </div>
     </header>
@@ -547,8 +551,8 @@
       <form class="auth-card" id="loginForm">
         <h2>Trainer CRM Login</h2>
         <p>Sign in to view and update the shared training schedule.</p>
-        <label for="loginEmail">Email</label>
-        <input id="loginEmail" type="email" autocomplete="username" required />
+        <label for="loginEmail">Trainer ID or admin email</label>
+        <input id="loginEmail" type="text" autocomplete="username" placeholder="e.g. BOSSSHIM" required />
         <label for="loginPassword">Password</label>
         <input id="loginPassword" type="password" autocomplete="current-password" required />
         <button class="primary" type="submit">Sign in</button>
@@ -620,6 +624,7 @@
     <dialog id="noteDialog">
       <form class="modal" method="dialog">
         <h2 id="dialogTitle">Add training schedule</h2>
+        <div class="view-note" id="viewOnlyMessage" hidden>You can view this schedule, but only its trainer or an administrator can edit it.</div>
         <div class="fields">
           <div class="field">
             <label for="noteTitle">Training programme *</label
@@ -752,6 +757,34 @@
             <button class="secondary" id="cancelNote" type="button">
               Cancel</button
             ><button class="primary" id="saveNote" value="default">Save</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="adminDialog">
+      <form class="modal" id="adminResetForm">
+        <h2>Manage trainer password</h2>
+        <p class="view-note">Reset a trainer’s password without deleting their account or schedules.</p>
+        <div class="fields">
+          <div class="field">
+            <label for="resetTrainerId">Trainer ID *</label>
+            <input id="resetTrainerId" maxlength="30" placeholder="e.g. BOSSSHIM" required />
+          </div>
+          <div class="field">
+            <label for="resetPassword">New password *</label>
+            <input id="resetPassword" type="password" minlength="8" autocomplete="new-password" required />
+          </div>
+          <div class="field">
+            <label for="resetPasswordConfirm">Confirm new password *</label>
+            <input id="resetPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required />
+          </div>
+        </div>
+        <div class="admin-message" id="adminMessage" role="status"></div>
+        <div class="modal-actions">
+          <span></span>
+          <div class="right-actions">
+            <button class="secondary" id="cancelAdmin" type="button">Cancel</button>
+            <button class="primary" type="submit">Reset password</button>
           </div>
         </div>
       </form>
@@ -1024,6 +1057,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261208-2"></script>
+    <script src="./app.js?v=20261208-5"></script>
   </body>
 </html>

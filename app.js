@@ -8,7 +8,10 @@ const KEY = "howe-work-board-v1",
 let notes = [],
   view = new Date(),
   editingId = null,
-  session = null;
+  session = null,
+  currentUser = null,
+  currentTrainer = null,
+  isAdmin = false;
 view.setDate(1);
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
@@ -133,7 +136,9 @@ async function readSchedule(id) {
 }
 
 async function saveSchedule(data, id = null) {
-  const trainerId = await findOrSaveTrainer(data.trainer, data.color);
+  const trainerId = currentTrainer && !isAdmin
+    ? currentTrainer.id
+    : await findOrSaveTrainer(data.trainer, data.color);
   const companyId = await findOrSaveCompany(data);
   const values = {
     title: data.title,
@@ -190,6 +195,7 @@ function normalise(n) {
     dateKey: n.start_date || n.dateKey || "",
     status: (n.status || "").replace("in_progress", "in-progress"),
     trainer: n.trainer?.name || n.trainer || "",
+    trainerId: n.trainer?.id || n.trainer_id || n.trainerId || "",
     color: n.custom_color || n.trainer?.color || n.color || "#2f78c4",
     company: n.company?.company_name || n.company || "",
     contact: n.company?.contact_person || n.contact || "",
@@ -341,15 +347,21 @@ function bindCards() {
 function setVal(id, v) {
   $(id).value = v || "";
 }
+function canEdit(n) {
+  if (isAdmin) return true;
+  if (!currentTrainer) return false;
+  return !n || n.trainerId === currentTrainer.id;
+}
 function openForm(id = null, date = "") {
   editingId = id;
   const n = notes.find((x) => x.id === id);
+  const editable = canEdit(n);
   $("#dialogTitle").textContent = n
-    ? "Edit training schedule"
+    ? editable ? "Edit training schedule" : "View training schedule"
     : "Add training schedule";
   setVal("#noteTitle", n?.title);
-  setVal("#noteTrainer", n?.trainer);
-  setVal("#noteColor", n?.color || "#2f78c4");
+  setVal("#noteTrainer", n?.trainer || currentTrainer?.name);
+  setVal("#noteColor", n?.color || currentTrainer?.color || "#2f78c4");
   setVal("#noteCompany", n?.company);
   setVal("#noteContact", n?.contact);
   setVal("#notePhone", n?.phone);
@@ -358,7 +370,19 @@ function openForm(id = null, date = "") {
   setVal("#noteStatus", n?.status ?? "");
   setVal("#noteDate", n?.dateKey || date || dateKey(new Date()));
   setVal("#noteContent", n?.content);
-  $("#deleteNote").hidden = !n;
+  const editFields = [
+    "#noteTitle", "#noteTrainer", "#noteColor", "#noteCompany",
+    "#noteContact", "#notePhone", "#noteEmail", "#noteLocation",
+    "#noteStatus", "#noteDate", "#noteContent",
+  ];
+  editFields.forEach((selector) => { $(selector).disabled = !editable; });
+  if (editable && currentTrainer && !isAdmin) {
+    $("#noteTrainer").disabled = true;
+    $("#noteColor").disabled = true;
+  }
+  $("#viewOnlyMessage").hidden = editable;
+  $("#saveNote").hidden = !editable;
+  $("#deleteNote").hidden = !n || !editable;
   updateLinks();
   renderHistory(n);
   $("#noteDialog").showModal();
@@ -405,6 +429,11 @@ function renderHistory(current) {
 }
 async function saveCurrent(e) {
   e.preventDefault();
+  const existing = notes.find((n) => n.id === editingId);
+  if (!canEdit(existing)) {
+    showNotice("You cannot edit another trainer’s schedule.", true);
+    return;
+  }
   const title = $("#noteTitle").value.trim(),
     trainer = $("#noteTrainer").value.trim(),
     date = $("#noteDate").value;
@@ -448,7 +477,9 @@ async function saveCurrent(e) {
   }
 }
 async function deleteCurrent() {
-  if (!editingId || !confirm("Delete this training schedule?")) return;
+  const existing = notes.find((n) => n.id === editingId);
+  if (!editingId || !canEdit(existing)) return;
+  if (!confirm("Delete this training schedule?")) return;
   try {
     await api(`/api/notes/${editingId}`, { method: "DELETE" });
     notes = notes.filter((n) => n.id !== editingId);
@@ -498,7 +529,13 @@ function exportCsv() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
-$("#add").onclick = () => openForm();
+$("#add").onclick = () => {
+  if (!isAdmin && !currentTrainer) {
+    showNotice("Your login is not linked to a trainer profile yet.", true);
+    return;
+  }
+  openForm();
+};
 $("#prev").onclick = () => {
   view.setMonth(view.getMonth() - 1);
   render();
@@ -586,27 +623,49 @@ function registerTools() {
 }
 
 async function signIn(email, password) {
+  const loginEmail = email.includes("@")
+    ? email.toLowerCase()
+    : `${email.trim().toLowerCase()}@trainer.example.com`;
   const result = await request(
     "/auth/v1/token?grant_type=password",
     {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: loginEmail, password }),
     },
     false,
   );
   session = result;
   localStorage.setItem(SESSION_KEY, JSON.stringify(result));
   $("#authGate").hidden = true;
-  $("#syncLabel").textContent = email;
+  await loadIdentity();
   await loadNotes();
+}
+
+async function loadIdentity() {
+  currentUser = await request("/auth/v1/user");
+  const trainers = await request(
+    `/rest/v1/trainers?select=id,name,color,trainer_code,user_id&user_id=${eq(currentUser.id)}&limit=1`,
+  );
+  currentTrainer = trainers[0] || null;
+  try {
+    const admins = await request(
+      `/rest/v1/admin_users?select=user_id&user_id=${eq(currentUser.id)}&limit=1`,
+    );
+    isAdmin = Boolean(admins[0]);
+  } catch {
+    isAdmin = false;
+  }
+  $("#manageTrainers").hidden = !isAdmin;
+  $("#syncLabel").textContent = currentTrainer
+    ? `${currentTrainer.name}${currentTrainer.trainer_code ? ` (${currentTrainer.trainer_code})` : ""}`
+    : currentUser.email || "Synced across devices";
 }
 
 async function restoreSession() {
   try {
     session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
     if (!session?.access_token) return false;
-    const user = await request("/auth/v1/user");
-    $("#syncLabel").textContent = user.email || "Synced across devices";
+    await loadIdentity();
     $("#authGate").hidden = true;
     return true;
   } catch {
@@ -634,9 +693,56 @@ $("#logout").onclick = async () => {
   } catch {}
   session = null;
   notes = [];
+  currentUser = null;
+  currentTrainer = null;
+  isAdmin = false;
   localStorage.removeItem(SESSION_KEY);
   $("#authGate").hidden = false;
   $("#loginPassword").value = "";
+};
+
+$("#manageTrainers").onclick = () => {
+  $("#adminResetForm").reset();
+  $("#adminMessage").textContent = "";
+  $("#adminDialog").showModal();
+};
+$("#cancelAdmin").onclick = () => $("#adminDialog").close();
+$("#adminResetForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const trainerId = $("#resetTrainerId").value.trim().toUpperCase();
+  const newPassword = $("#resetPassword").value;
+  const confirmPassword = $("#resetPasswordConfirm").value;
+  const message = $("#adminMessage");
+  if (newPassword !== confirmPassword) {
+    message.style.color = "#b42f2f";
+    message.textContent = "The passwords do not match.";
+    return;
+  }
+  message.style.color = "#52606f";
+  message.textContent = "Resetting password…";
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/admin-reset-password`,
+      {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ trainerId, newPassword }),
+      },
+    );
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Password reset failed.");
+    message.style.color = "#21673c";
+    message.textContent = result.message || "Password updated successfully.";
+    $("#resetPassword").value = "";
+    $("#resetPasswordConfirm").value = "";
+  } catch (error) {
+    message.style.color = "#b42f2f";
+    message.textContent = error.message;
+  }
 };
 
 async function start() {

@@ -88,6 +88,15 @@
       .account-area { display:flex; align-items:center; gap:8px; }
       .header-button { border:1px solid rgba(255,255,255,.38); background:transparent; color:#fff; border-radius:7px; padding:5px 9px; font-size:.82rem; }
       .admin-button { border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.09); }
+      .mail-button { position:relative; min-width:35px; font-size:1rem; }
+      .mail-badge { position:absolute; right:-5px; top:-7px; min-width:18px; height:18px; display:grid; place-items:center; padding:0 4px; border-radius:10px; background:#d94343; color:#fff; font-size:.65rem; font-weight:850; }
+      .notification-list { display:grid; gap:8px; max-height:480px; overflow:auto; }
+      .notification-item { width:100%; border:1px solid #d9e1e9; border-left:5px solid #e4b321; border-radius:9px; padding:10px 11px; background:#fff; text-align:left; color:var(--ink); }
+      .notification-item.approved { border-left-color:#3a9b62; }
+      .notification-item.rejected { border-left-color:#d94343; }
+      .notification-item strong, .notification-item span { display:block; }
+      .notification-item span { margin-top:3px; color:var(--muted); font-size:.78rem; }
+      .notification-empty { padding:22px; text-align:center; color:var(--muted); background:#f5f7f9; border-radius:9px; }
       .auth-gate { position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:20px; background:linear-gradient(145deg,#142b4a,#2768aa); }
       .auth-gate[hidden] { display:none; }
       .auth-card { width:min(430px,100%); padding:30px; border-radius:18px; background:#fff; box-shadow:0 22px 70px rgba(0,0,0,.3); }
@@ -450,6 +459,11 @@
         min-height: 100px;
         resize: vertical;
       }
+      .time-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+      }
       .field input:focus,
       .field select:focus,
       .field textarea:focus {
@@ -485,6 +499,16 @@
       .password-section h3 { margin:0 0 3px; font-size:.92rem; }
       .password-section p { margin:0 0 10px; color:var(--muted); font-size:.78rem; }
       .view-note { margin:-6px 0 12px; padding:8px 10px; border-radius:8px; background:#eef4fa; color:#35516f; font-size:.84rem; }
+      .approval-panel { margin:0 0 12px; padding:10px 12px; border-radius:9px; background:#f3f6f9; font-size:.84rem; }
+      .approval-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+      .approval-badge { display:inline-flex; border-radius:999px; padding:4px 9px; font-weight:800; font-size:.75rem; }
+      .approval-pending { background:#fff1c7; color:#855d00; }
+      .approval-approved { background:#dff5e7; color:#17653a; }
+      .approval-rejected { background:#ffe1e1; color:#9a2929; }
+      .approval-reason { margin-top:8px; padding-top:8px; border-top:1px solid #d7dee7; color:#8d2727; }
+      .approval-actions { display:flex; gap:7px; }
+      .approve-btn { border:0; border-radius:7px; padding:7px 10px; background:#dff5e7; color:#17653a; font-weight:750; }
+      .reject-btn { border:0; border-radius:7px; padding:7px 10px; background:#ffe1e1; color:#9a2929; font-weight:750; }
       .map {
         display: inline-flex;
         align-items: center;
@@ -555,6 +579,7 @@
       </div>
       <div class="account-area">
         <div class="saved">✓ <span id="syncLabel">Synced across your devices</span></div>
+        <button class="header-button mail-button" id="openNotifications" type="button" aria-label="Training notifications">✉<span class="mail-badge" id="notificationBadge" hidden>0</span></button>
         <button class="header-button admin-button" id="manageTrainers" type="button" hidden>Manage trainers</button>
         <button class="header-button" id="logout" type="button">Log out</button>
       </div>
@@ -637,6 +662,16 @@
       <form class="modal" method="dialog">
         <h2 id="dialogTitle">Add training schedule</h2>
         <div class="view-note" id="viewOnlyMessage" hidden>You can view this schedule, but only its trainer or an administrator can edit it.</div>
+        <div class="approval-panel" id="approvalPanel" hidden>
+          <div class="approval-row">
+            <div>Approval: <span class="approval-badge" id="approvalBadge"></span></div>
+            <div class="approval-actions" id="approvalActions" hidden>
+              <button class="approve-btn" id="approveSchedule" type="button">Approve</button>
+              <button class="reject-btn" id="rejectSchedule" type="button">Reject</button>
+            </div>
+          </div>
+          <div class="approval-reason" id="approvalReason" hidden></div>
+        </div>
         <div class="fields">
           <div class="field">
             <label for="noteTitle">Training programme *</label
@@ -736,8 +771,30 @@
             </select>
           </div>
           <div class="field">
-            <label for="noteDate">Date *</label
+            <label for="noteDate">From date *</label
             ><input id="noteDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="noteEndDate">To date *</label>
+            <input id="noteEndDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="noteSessionType">Duration *</label>
+            <select id="noteSessionType">
+              <option value="full_day">Full day</option>
+              <option value="half_day">Half day</option>
+              <option value="custom">Select hours</option>
+            </select>
+          </div>
+          <div class="time-grid" id="customTimeFields" hidden>
+            <div class="field">
+              <label for="noteStartTime">Start time *</label>
+              <input id="noteStartTime" type="time" step="900" />
+            </div>
+            <div class="field">
+              <label for="noteEndTime">End time *</label>
+              <input id="noteEndTime" type="time" step="900" />
+            </div>
           </div>
           <div class="field">
             <label for="noteContent">Content / follow-up details</label
@@ -772,6 +829,16 @@
           </div>
         </div>
       </form>
+    </dialog>
+    <dialog id="notificationDialog">
+      <div class="modal">
+        <h2 id="notificationTitle">Training notifications</h2>
+        <div class="notification-list" id="notificationList"></div>
+        <div class="modal-actions">
+          <span></span>
+          <button class="secondary" id="closeNotifications" type="button">Close</button>
+        </div>
+      </div>
     </dialog>
     <dialog id="adminDialog">
       <form class="modal" id="adminTrainerForm">
@@ -1102,6 +1169,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261208-63"></script>
+    <script src="./app.js?v=20261208-66"></script>
   </body>
 </html>

@@ -42,6 +42,19 @@ const statusName = (s) =>
         finished: "Finished",
         other: "Other",
       }[s] || "Other";
+function formatTime(value) {
+  if (!value) return "";
+  const [hour, minute] = value.slice(0, 5).split(":").map(Number);
+  const suffix = hour >= 12 ? "PM" : "AM";
+  return `${hour % 12 || 12}:${pad(minute)} ${suffix}`;
+}
+function durationLabel(note) {
+  if (note.sessionType === "custom")
+    return `${formatTime(note.startTime)}–${formatTime(note.endTime)}`;
+  return note.sessionType === "half_day" ? "Half day" : "Full day";
+}
+const approvalName = (value) =>
+  ({ pending: "Pending", approved: "Approved", rejected: "Rejected" })[value] || "Pending";
 const trainerColor = (n) => n.color || "#2f78c4";
 function colorWash(hex, alpha = 0.14) {
   const clean = String(hex || "").replace("#", "");
@@ -150,12 +163,22 @@ async function saveSchedule(data, id = null) {
     title: data.title,
     content: data.content || null,
     start_date: data.dateKey,
+    end_date: data.endDate || data.dateKey,
+    session_type: data.sessionType || "full_day",
+    start_time: data.sessionType === "custom" ? data.startTime : null,
+    end_time: data.sessionType === "custom" ? data.endTime : null,
     trainer_id: trainerId,
     company_id: companyId,
     location: data.location || null,
     email: data.email || null,
     status: data.status === "in-progress" ? "in_progress" : data.status || null,
     custom_color: data.color,
+    approval_status: isAdmin
+      ? data.approvalStatus || "approved"
+      : "pending",
+    rejection_reason: isAdmin
+      ? data.rejectionReason || null
+      : null,
   };
   if (id)
     await request(`/rest/v1/schedule_entries?id=${eq(id)}`, {
@@ -199,6 +222,12 @@ function normalise(n) {
     title: n.title || "",
     content: n.content || "",
     dateKey: n.start_date || n.dateKey || "",
+    endDate: n.end_date || n.start_date || n.endDate || n.dateKey || "",
+    sessionType: n.session_type || n.sessionType || "full_day",
+    startTime: (n.start_time || n.startTime || "").slice(0, 5),
+    endTime: (n.end_time || n.endTime || "").slice(0, 5),
+    approvalStatus: n.approval_status || n.approvalStatus || "pending",
+    rejectionReason: n.rejection_reason || n.rejectionReason || "",
     status: (n.status || "").replace("in_progress", "in-progress"),
     trainer: n.trainer?.name || n.trainer || "",
     trainerId: n.trainer?.id || n.trainer_id || n.trainerId || "",
@@ -265,6 +294,7 @@ function filtered() {
     status = $("#statusFilter").value;
   return notes.filter(
     (n) =>
+      n.approvalStatus !== "rejected" &&
       (status === "all" || n.status === status) &&
       (!q ||
         [
@@ -295,6 +325,7 @@ function renderDashboard() {
 }
 function render() {
   renderDashboard();
+  renderNotifications();
   $("#monthTitle").textContent = view.toLocaleDateString("en-MY", {
     month: "long",
     year: "numeric",
@@ -310,12 +341,12 @@ function render() {
     const d = new Date(start);
     d.setDate(start.getDate() + i);
     const key = dateKey(d),
-      items = list.filter((n) => n.dateKey === key);
+      items = list.filter((n) => n.dateKey <= key && (n.endDate || n.dateKey) >= key);
     html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div><div class="entries">${items
       .slice(0, 3)
       .map((n) => {
         const color = trainerColor(n);
-        return `<button class="entry" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong><span class="trainer-name"><i class="trainer-dot" style="background:${color}"></i>${esc(n.trainer || "Trainer not set")}</span>${n.company ? `<span>${esc(n.company)}</span>` : ""}${n.status ? `<span class="status-label">${esc(statusName(n.status))}</span>` : ""}</button>`;
+        return `<button class="entry" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong><span>${esc(durationLabel(n))} · ${esc(approvalName(n.approvalStatus))}</span><span class="trainer-name"><i class="trainer-dot" style="background:${color}"></i>${esc(n.trainer || "Trainer not set")}</span>${n.company ? `<span>${esc(n.company)}</span>` : ""}${n.status ? `<span class="status-label">${esc(statusName(n.status))}</span>` : ""}</button>`;
       })
       .join(
         "",
@@ -331,6 +362,39 @@ function render() {
     })
     .join("");
   bindCards();
+}
+function relevantNotifications() {
+  const relevant = isAdmin
+    ? notes.filter((note) => note.approvalStatus === "pending")
+    : notes.filter((note) => note.trainerId === currentTrainer?.id);
+  return relevant.sort((a, b) =>
+    String(b.updatedAt || b.createdAt || b.dateKey).localeCompare(
+      String(a.updatedAt || a.createdAt || a.dateKey),
+    ),
+  );
+}
+function renderNotifications() {
+  const items = relevantNotifications();
+  const attention = isAdmin
+    ? items.length
+    : items.filter((item) => item.approvalStatus === "rejected").length;
+  const badge = $("#notificationBadge");
+  badge.hidden = !attention;
+  badge.textContent = attention > 99 ? "99+" : String(attention);
+  $("#notificationTitle").textContent = isAdmin
+    ? "Pending training approvals"
+    : "My training status";
+  $("#notificationList").innerHTML = items.length
+    ? items.map((note) =>
+        `<button class="notification-item ${esc(note.approvalStatus)}" type="button" data-notification-id="${note.id}"><strong>${esc(note.title)}</strong><span>${esc(note.dateKey)}${note.endDate !== note.dateKey ? ` to ${esc(note.endDate)}` : ""} · ${esc(approvalName(note.approvalStatus))}</span>${note.approvalStatus === "rejected" && note.rejectionReason ? `<span>Reason: ${esc(note.rejectionReason)}</span>` : ""}</button>`,
+      ).join("")
+    : '<div class="notification-empty">No training notifications.</div>';
+  document.querySelectorAll("[data-notification-id]").forEach((button) => {
+    button.onclick = () => {
+      $("#notificationDialog").close();
+      openForm(button.dataset.notificationId);
+    };
+  });
 }
 function bindCards() {
   document.querySelectorAll("[data-add]").forEach(
@@ -375,6 +439,11 @@ function openForm(id = null, date = "") {
   setVal("#noteLocation", n?.location);
   setVal("#noteStatus", n?.status ?? "");
   setVal("#noteDate", n?.dateKey || date || dateKey(new Date()));
+  setVal("#noteEndDate", n?.endDate || n?.dateKey || date || dateKey(new Date()));
+  setVal("#noteSessionType", n?.sessionType || "full_day");
+  setVal("#noteStartTime", n?.startTime || "08:30");
+  setVal("#noteEndTime", n?.endTime || "17:00");
+  updateTimeFields();
   setVal("#noteContent", n?.content);
   document.querySelectorAll(".profile-extra").forEach((field) => {
     field.hidden = !isAdmin;
@@ -382,7 +451,8 @@ function openForm(id = null, date = "") {
   const editFields = [
     "#noteTitle", "#noteTrainer", "#noteColor", "#noteCompany",
     "#noteContact", "#notePhone", "#noteEmail", "#noteLocation",
-    "#noteStatus", "#noteDate", "#noteContent",
+    "#noteStatus", "#noteDate", "#noteEndDate", "#noteSessionType",
+    "#noteStartTime", "#noteEndTime", "#noteContent",
   ];
   editFields.forEach((selector) => { $(selector).disabled = !editable; });
   if (editable && currentTrainer && !isAdmin) {
@@ -394,8 +464,24 @@ function openForm(id = null, date = "") {
   $("#deleteNote").hidden = !n || !editable;
   updateLinks();
   renderHistory(n);
+  renderApproval(n);
   $("#noteDialog").showModal();
   $("#noteTitle").focus();
+}
+function renderApproval(note) {
+  const panel = $("#approvalPanel");
+  panel.hidden = !note;
+  if (!note) return;
+  const status = note.approvalStatus || "pending";
+  const badge = $("#approvalBadge");
+  badge.textContent = approvalName(status);
+  badge.className = `approval-badge approval-${status}`;
+  $("#approvalActions").hidden = !isAdmin;
+  const reason = $("#approvalReason");
+  reason.hidden = status !== "rejected" || !note.rejectionReason;
+  reason.textContent = note.rejectionReason
+    ? `Reason: ${note.rejectionReason}`
+    : "";
 }
 function updateLinks() {
   const company = $("#noteCompany").value.trim(),
@@ -449,14 +535,31 @@ async function saveCurrent(e) {
   }
   const title = $("#noteTitle").value.trim(),
     trainer = $("#noteTrainer").value.trim(),
-    date = $("#noteDate").value;
-  if (!title || !trainer || !date) {
+    date = $("#noteDate").value,
+    endDate = $("#noteEndDate").value,
+    sessionType = $("#noteSessionType").value;
+  if (!title || !trainer || !date || !endDate) {
     (!title
       ? $("#noteTitle")
       : !trainer
         ? $("#noteTrainer")
-        : $("#noteDate")
+        : !date
+          ? $("#noteDate")
+          : $("#noteEndDate")
     ).reportValidity();
+    return;
+  }
+  if (endDate < date) {
+    showNotice("The To date cannot be earlier than the From date.", true);
+    $("#noteEndDate").focus();
+    return;
+  }
+  if (
+    sessionType === "custom" &&
+    (!$("#noteStartTime").value || !$("#noteEndTime").value ||
+      $("#noteEndTime").value <= $("#noteStartTime").value)
+  ) {
+    showNotice("Please enter a valid start and end time.", true);
     return;
   }
   const data = {
@@ -470,7 +573,13 @@ async function saveCurrent(e) {
     location: $("#noteLocation").value.trim(),
     status: $("#noteStatus").value,
     dateKey: date,
+    endDate,
+    sessionType,
+    startTime: $("#noteStartTime").value,
+    endTime: $("#noteEndTime").value,
     content: $("#noteContent").value.trim(),
+    approvalStatus: existing?.approvalStatus || (isAdmin ? "approved" : "pending"),
+    rejectionReason: existing?.rejectionReason || "",
   };
   try {
     const saved = await api(
@@ -506,6 +615,12 @@ async function deleteCurrent() {
 function exportCsv() {
   const headers = [
       "Date",
+      "To Date",
+      "Duration",
+      "Start Time",
+      "End Time",
+      "Approval",
+      "Rejection Reason",
       "Trainer",
       "Colour",
       "Status",
@@ -519,6 +634,12 @@ function exportCsv() {
     ],
     rows = filtered().map((n) => [
       n.dateKey,
+      n.endDate,
+      durationLabel(n),
+      n.startTime,
+      n.endTime,
+      approvalName(n.approvalStatus),
+      n.rejectionReason,
       n.trainer,
       n.color,
       statusName(n.status),
@@ -572,8 +693,57 @@ $("#monthPicker").onchange = (e) => {
 $("#search").oninput = render;
 $("#statusFilter").onchange = render;
 $("#exportCsv").onclick = exportCsv;
+$("#openNotifications").onclick = () => {
+  renderNotifications();
+  $("#notificationDialog").showModal();
+};
+$("#closeNotifications").onclick = () => $("#notificationDialog").close();
 $("#cancelNote").onclick = () => $("#noteDialog").close();
+function updateTimeFields() {
+  const custom = $("#noteSessionType").value === "custom";
+  $("#customTimeFields").hidden = !custom;
+  $("#noteStartTime").required = custom;
+  $("#noteEndTime").required = custom;
+}
+$("#noteSessionType").onchange = updateTimeFields;
+$("#noteDate").onchange = () => {
+  if (!$("#noteEndDate").value || $("#noteEndDate").value < $("#noteDate").value)
+    $("#noteEndDate").value = $("#noteDate").value;
+};
 $("#deleteNote").onclick = deleteCurrent;
+async function setApproval(status) {
+  const note = notes.find((item) => item.id === editingId);
+  if (!isAdmin || !note) return;
+  let reason = null;
+  if (status === "rejected") {
+    reason = prompt("Enter the reason for rejection:");
+    if (reason === null) return;
+    reason = reason.trim();
+    if (!reason) {
+      showNotice("A rejection reason is required.", true);
+      return;
+    }
+  }
+  try {
+    await request(`/rest/v1/schedule_entries?id=${eq(note.id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        approval_status: status,
+        rejection_reason: status === "rejected" ? reason : null,
+      }),
+    });
+    note.approvalStatus = status;
+    note.rejectionReason = status === "rejected" ? reason : "";
+    renderApproval(note);
+    render();
+    showNotice(status === "approved" ? "Training approved." : "Training rejected with reason.");
+  } catch (error) {
+    showNotice(error.message, true);
+  }
+}
+$("#approveSchedule").onclick = () => setApproval("approved");
+$("#rejectSchedule").onclick = () => setApproval("rejected");
 $("#saveNote").onclick = saveCurrent;
 [
   "#noteCompany",

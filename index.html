@@ -1018,6 +1018,12 @@
       registerTools();
       render();
     </script>
-    <script src="./app.js"></script>
+    <!-- Compatibility placeholders prevent an older cached script from stopping the calendar. -->
+    <div hidden aria-hidden="true">
+      <span id="countTotal">0</span>
+      <span id="countUrgent">0</span>
+      <span id="countOverdue">0</span>
+    </div>
+    <script src="./app.js?v=20261208-2"></script>
   </body>
 </html>

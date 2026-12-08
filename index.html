@@ -472,6 +472,15 @@
         padding: 10px 12px;
       }
       .admin-message { min-height:22px; margin-top:10px; font-size:.88rem; }
+      .admin-tabs { display:flex; gap:7px; margin:0 0 14px; }
+      .admin-tab { flex:1; border:1px solid #cbd4de; border-radius:8px; padding:9px; background:#fff; color:#405064; font-weight:750; }
+      .admin-tab.active { border-color:var(--blue); background:#e9f2fb; color:#174f86; }
+      .type-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; padding:9px; border:1px solid #d7dee7; border-radius:9px; }
+      .type-option { display:flex; align-items:center; gap:7px; font-size:.82rem; color:#405064; }
+      .type-option input { width:auto; margin:0; }
+      .password-section { margin-top:5px; padding-top:12px; border-top:1px solid var(--line); }
+      .password-section h3 { margin:0 0 3px; font-size:.92rem; }
+      .password-section p { margin:0 0 10px; color:var(--muted); font-size:.78rem; }
       .view-note { margin:-6px 0 12px; padding:8px 10px; border-radius:8px; background:#eef4fa; color:#35516f; font-size:.84rem; }
       .map {
         display: inline-flex;
@@ -762,21 +771,46 @@
       </form>
     </dialog>
     <dialog id="adminDialog">
-      <form class="modal" id="adminResetForm">
-        <h2>Manage trainer password</h2>
-        <p class="view-note">Reset a trainer’s password without deleting their account or schedules.</p>
+      <form class="modal" id="adminTrainerForm">
+        <h2>Manage trainers</h2>
+        <div class="admin-tabs">
+          <button class="admin-tab active" id="editTrainerTab" type="button">Edit trainer</button>
+          <button class="admin-tab" id="addTrainerTab" type="button">Add new trainer</button>
+        </div>
         <div class="fields">
-          <div class="field">
-            <label for="resetTrainerId">Trainer ID *</label>
-            <input id="resetTrainerId" maxlength="30" placeholder="e.g. BOSSSHIM" required />
+          <div class="field" id="trainerSelectField">
+            <label for="adminTrainerSelect">Select existing trainer *</label>
+            <select id="adminTrainerSelect"></select>
           </div>
           <div class="field">
-            <label for="resetPassword">New password *</label>
-            <input id="resetPassword" type="password" minlength="8" autocomplete="new-password" required />
+            <label for="adminTrainerCode">Trainer ID *</label>
+            <input id="adminTrainerCode" maxlength="30" placeholder="e.g. BOSSSHIM" required />
           </div>
           <div class="field">
-            <label for="resetPasswordConfirm">Confirm new password *</label>
-            <input id="resetPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required />
+            <label for="adminTrainerName">Trainer name *</label>
+            <input id="adminTrainerName" maxlength="100" placeholder="e.g. Boss Shim" required />
+          </div>
+          <div class="field">
+            <label for="adminTrainerColor">Trainer colour *</label>
+            <select id="adminTrainerColor">
+              <option value="#2f78c4">Blue</option><option value="#d94343">Red</option>
+              <option value="#ef8f24">Orange</option><option value="#e4b321">Yellow</option>
+              <option value="#3a9b62">Green</option><option value="#7c5ac7">Purple</option>
+              <option value="#d9579b">Pink</option><option value="#159a9c">Teal</option>
+              <option value="#7b8794">Grey</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Assigned training types</label>
+            <div class="type-grid" id="adminTrainingTypes"></div>
+          </div>
+          <div class="password-section">
+            <h3 id="passwordHeading">Reset password <span class="optional">(Optional)</span></h3>
+            <p id="passwordHelp">Leave blank to keep the existing password.</p>
+            <div class="fields">
+              <div class="field"><label for="adminPassword">New password</label><input id="adminPassword" type="password" minlength="8" autocomplete="new-password" /></div>
+              <div class="field"><label for="adminPasswordConfirm">Confirm new password</label><input id="adminPasswordConfirm" type="password" minlength="8" autocomplete="new-password" /></div>
+            </div>
           </div>
         </div>
         <div class="admin-message" id="adminMessage" role="status"></div>
@@ -784,7 +818,7 @@
           <span></span>
           <div class="right-actions">
             <button class="secondary" id="cancelAdmin" type="button">Cancel</button>
-            <button class="primary" type="submit">Reset password</button>
+            <button class="primary" id="saveTrainer" type="submit">Save trainer</button>
           </div>
         </div>
       </form>
@@ -1057,6 +1091,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261208-5"></script>
+    <script src="./app.js?v=20261208-6"></script>
   </body>
 </html>

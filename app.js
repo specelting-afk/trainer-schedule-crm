@@ -11,7 +11,13 @@ let notes = [],
   session = null,
   currentUser = null,
   currentTrainer = null,
-  isAdmin = false;
+  isAdmin = false,
+  adminTrainers = [],
+  adminMode = "edit";
+const TRAINING_TYPES = [
+  "AutoCount Accounting", "AutoCount Stock", "AutoCount POS", "Payroll",
+  "AI Training", "Leadership", "Marketing", "Other",
+];
 view.setDate(1);
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
@@ -701,44 +707,123 @@ $("#logout").onclick = async () => {
   $("#loginPassword").value = "";
 };
 
-$("#manageTrainers").onclick = () => {
-  $("#adminResetForm").reset();
+function renderTypeOptions(selected = []) {
+  $("#adminTrainingTypes").innerHTML = TRAINING_TYPES.map((type) =>
+    `<label class="type-option"><input type="checkbox" value="${esc(type)}" ${selected.includes(type) ? "checked" : ""}>${esc(type)}</label>`,
+  ).join("");
+}
+function selectedTrainingTypes() {
+  return [...document.querySelectorAll("#adminTrainingTypes input:checked")].map((input) => input.value);
+}
+function setAdminMode(mode) {
+  adminMode = mode;
+  const adding = mode === "add";
+  $("#editTrainerTab").classList.toggle("active", !adding);
+  $("#addTrainerTab").classList.toggle("active", adding);
+  $("#trainerSelectField").hidden = adding;
+  $("#adminTrainerCode").disabled = !adding;
+  $("#passwordHeading").innerHTML = adding
+    ? "Temporary password *"
+    : 'Reset password <span class="optional">(Optional)</span>';
+  $("#passwordHelp").textContent = adding
+    ? "The trainer can use this password for their first login."
+    : "Leave blank to keep the existing password.";
+  $("#saveTrainer").textContent = adding ? "Create trainer" : "Save changes";
+  $("#adminPassword").required = adding;
+  $("#adminPasswordConfirm").required = adding;
   $("#adminMessage").textContent = "";
+  if (adding) {
+    $("#adminTrainerForm").reset();
+    $("#adminTrainerCode").disabled = false;
+    $("#adminTrainerColor").value = "#2f78c4";
+    renderTypeOptions();
+  } else fillSelectedTrainer();
+}
+function fillSelectedTrainer() {
+  const trainer = adminTrainers.find((item) => item.id === $("#adminTrainerSelect").value) || adminTrainers[0];
+  if (!trainer) return;
+  $("#adminTrainerSelect").value = trainer.id;
+  $("#adminTrainerCode").value = trainer.trainer_code || "";
+  $("#adminTrainerName").value = trainer.name || "";
+  $("#adminTrainerColor").value = trainer.color || "#2f78c4";
+  $("#adminPassword").value = "";
+  $("#adminPasswordConfirm").value = "";
+  renderTypeOptions((trainer.trainer_training_types || []).map((row) => row.training_type));
+}
+async function loadAdminTrainers() {
+  adminTrainers = await request(
+    "/rest/v1/trainers?select=id,name,color,trainer_code,user_id,trainer_training_types(training_type)&order=name.asc",
+  );
+  $("#adminTrainerSelect").innerHTML = adminTrainers.map((trainer) =>
+    `<option value="${trainer.id}">${esc(trainer.name)} — ${esc(trainer.trainer_code || "No ID")}</option>`,
+  ).join("");
+}
+async function invokeTrainerAdmin(payload) {
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/admin-reset-password`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Unable to update trainer.");
+  return result;
+}
+$("#manageTrainers").onclick = async () => {
+  $("#adminMessage").textContent = "Loading trainers…";
   $("#adminDialog").showModal();
+  try {
+    await loadAdminTrainers();
+    setAdminMode(adminTrainers.length ? "edit" : "add");
+  } catch (error) {
+    $("#adminMessage").style.color = "#b42f2f";
+    $("#adminMessage").textContent = error.message;
+  }
 };
+$("#editTrainerTab").onclick = () => setAdminMode("edit");
+$("#addTrainerTab").onclick = () => setAdminMode("add");
+$("#adminTrainerSelect").onchange = fillSelectedTrainer;
 $("#cancelAdmin").onclick = () => $("#adminDialog").close();
-$("#adminResetForm").onsubmit = async (event) => {
+$("#adminTrainerForm").onsubmit = async (event) => {
   event.preventDefault();
-  const trainerId = $("#resetTrainerId").value.trim().toUpperCase();
-  const newPassword = $("#resetPassword").value;
-  const confirmPassword = $("#resetPasswordConfirm").value;
+  const trainerCode = $("#adminTrainerCode").value.trim().toUpperCase();
+  const name = $("#adminTrainerName").value.trim();
+  const color = $("#adminTrainerColor").value;
+  const newPassword = $("#adminPassword").value;
+  const confirmPassword = $("#adminPasswordConfirm").value;
   const message = $("#adminMessage");
+  if (!/^[A-Z0-9_-]{3,30}$/.test(trainerCode)) {
+    message.style.color = "#b42f2f";
+    message.textContent = "Trainer ID must use 3–30 letters, numbers, hyphens or underscores.";
+    return;
+  }
   if (newPassword !== confirmPassword) {
     message.style.color = "#b42f2f";
     message.textContent = "The passwords do not match.";
     return;
   }
   message.style.color = "#52606f";
-  message.textContent = "Resetting password…";
+  message.textContent = adminMode === "add" ? "Creating trainer…" : "Saving trainer…";
   try {
-    const response = await fetch(
-      `${SUPABASE_URL}/functions/v1/admin-reset-password`,
-      {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ trainerId, newPassword }),
-      },
-    );
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Password reset failed.");
+    const result = await invokeTrainerAdmin({
+      action: adminMode === "add" ? "create_trainer" : "update_trainer",
+      trainerUuid: adminMode === "edit" ? $("#adminTrainerSelect").value : undefined,
+      trainerId: trainerCode,
+      name,
+      color,
+      trainingTypes: selectedTrainingTypes(),
+      newPassword: newPassword || undefined,
+    });
     message.style.color = "#21673c";
-    message.textContent = result.message || "Password updated successfully.";
-    $("#resetPassword").value = "";
-    $("#resetPasswordConfirm").value = "";
+    message.textContent = result.message || "Trainer saved successfully.";
+    await loadAdminTrainers();
+    const saved = adminTrainers.find((item) => item.trainer_code === trainerCode);
+    if (saved) $("#adminTrainerSelect").value = saved.id;
+    setAdminMode("edit");
+    await loadNotes();
   } catch (error) {
     message.style.color = "#b42f2f";
     message.textContent = error.message;

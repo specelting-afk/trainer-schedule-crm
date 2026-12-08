@@ -274,18 +274,11 @@ function filtered() {
 function renderDashboard() {
   const today = dateKey(new Date()),
     monthPrefix = `${view.getFullYear()}-${pad(view.getMonth() + 1)}`;
-  $("#countTotal").textContent = notes.length;
   $("#countNew").textContent = notes.filter((n) =>
     n.dateKey?.startsWith(monthPrefix),
   ).length;
   $("#countProgress").textContent = notes.filter(
     (n) => n.dateKey >= today,
-  ).length;
-  $("#countUrgent").textContent = new Set(
-    notes.map((n) => n.trainer).filter(Boolean),
-  ).size;
-  $("#countOverdue").textContent = notes.filter(
-    (n) => n.dateKey < today,
   ).length;
 }
 function render() {

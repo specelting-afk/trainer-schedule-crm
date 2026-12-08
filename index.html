@@ -96,14 +96,14 @@
       main {
         max-width: 1480px;
         margin: auto;
-        padding: 20px;
+        padding: 12px 20px 20px;
       }
       .topbar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 14px;
-        margin-bottom: 16px;
+        gap: 10px;
+        margin-bottom: 10px;
       }
       .month-nav {
         display: flex;
@@ -150,17 +150,18 @@
       .primary:hover {
         background: #ffab42;
       }
-      .dashboard {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(120px, 1fr));
-        gap: 10px;
-        margin-bottom: 14px;
+      .top-summary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
       }
       .metric {
         background: #fff;
         border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px 14px;
+        border-radius: 9px;
+        min-width: 108px;
+        padding: 5px 10px;
         box-shadow: var(--shadow);
       }
       .metric span {
@@ -171,12 +172,9 @@
       }
       .metric strong {
         display: block;
-        font-size: 1.65rem;
-        margin-top: 2px;
-      }
-      .metric.urgent strong,
-      .metric.overdue strong {
-        color: #c93636;
+        font-size: 1.08rem;
+        line-height: 1.1;
+        margin-top: 1px;
       }
       .filters {
         display: grid;
@@ -493,8 +491,12 @@
           align-items: stretch;
           flex-direction: column;
         }
-        .dashboard {
-          grid-template-columns: repeat(2, 1fr);
+        .top-summary {
+          width: 100%;
+          margin-left: 0;
+        }
+        .top-summary .metric {
+          flex: 1;
         }
         .filters {
           grid-template-columns: 1fr;
@@ -568,26 +570,17 @@
             aria-label="Choose month"
           /><button class="secondary" id="today">Today</button>
         </div>
+        <div class="top-summary" aria-label="Training summary">
+          <div class="metric">
+            <span>This month</span><strong id="countNew">0</strong>
+          </div>
+          <div class="metric">
+            <span>Upcoming</span><strong id="countProgress">0</strong>
+          </div>
+        </div>
         <button class="primary" id="add">+ Add training</button>
       </div>
       <div class="notice" id="notice"></div>
-      <section class="dashboard" aria-label="Training summary">
-        <div class="metric">
-          <span>Total training</span><strong id="countTotal">0</strong>
-        </div>
-        <div class="metric">
-          <span>This month</span><strong id="countNew">0</strong>
-        </div>
-        <div class="metric">
-          <span>Upcoming</span><strong id="countProgress">0</strong>
-        </div>
-        <div class="metric urgent">
-          <span>With trainer</span><strong id="countUrgent">0</strong>
-        </div>
-        <div class="metric overdue">
-          <span>Past training</span><strong id="countOverdue">0</strong>
-        </div>
-      </section>
       <section class="filters" aria-label="Search and filters">
         <input
           id="search"

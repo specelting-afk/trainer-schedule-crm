@@ -38,6 +38,8 @@
       }
       body {
         margin: 0;
+        height:100vh;
+        overflow:hidden;
         background: var(--bg);
         color: var(--ink);
         font:
@@ -67,6 +69,7 @@
       }
       header .topbar { flex:1; margin:0 10px; color:#fff; justify-content:center; }
       header .month-title { min-width:145px; color:#fff; font-size:1.05rem; }
+      header .month-title { position:relative; padding:4px 10px; border-radius:8px; background:rgba(242,154,46,.16); color:#fff4df; letter-spacing:.01em; }
       header .month-picker, header .icon-btn, header #today { height:34px; min-height:34px; border-color:rgba(255,255,255,.32); background:rgba(255,255,255,.1); color:#fff; }
       header .icon-btn { width:34px; }
       header .month-picker { color-scheme:dark; }
@@ -167,7 +170,10 @@
       main {
         max-width: 1480px;
         margin: auto;
-        padding: 12px 20px 20px;
+        padding: 12px 20px 10px;
+        height:calc(100vh - 48px);
+        display:flex;
+        flex-direction:column;
       }
       .topbar {
         display: flex;
@@ -306,6 +312,8 @@
         display: block;
       }
       .calendar-shell {
+        flex:1;
+        min-height:0;
         background: #fff;
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -317,7 +325,7 @@
         display: grid;
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
-      .calendar { height:calc(100vh - 158px); grid-template-rows:repeat(6,minmax(84px,1fr)); }
+      .calendar { height:calc(100% - 37px); grid-template-rows:repeat(6,minmax(0,1fr)); }
       .weekdays div {
         padding: 10px;
         text-align: center;
@@ -601,14 +609,25 @@
         font-weight: 750;
         font-size: 0.88rem;
       }
+      @media (max-width:1250px) {
+        header { gap:7px; padding-left:9px; padding-right:9px; }
+        header .brand h1, header .saved { display:none; }
+        header .brand { flex:0 0 auto; }
+        header .topbar { margin:0 4px; gap:6px; justify-content:center; min-width:0; }
+        header .month-picker, header .top-summary { display:none; }
+        header .month-title { min-width:132px; font-size:.98rem; }
+        header #today { padding:6px 10px; }
+        header #add { white-space:nowrap; }
+        .account-area { gap:5px; }
+      }
       @media (max-width: 800px) {
+        body { height:auto; min-height:100vh; overflow:auto; }
         main {
           padding: 14px;
+          height:auto;
+          display:block;
         }
-        .topbar {
-          align-items: stretch;
-          flex-direction: column;
-        }
+        header .topbar { flex-direction:row; align-items:center; order:initial; flex-basis:auto; }
         .top-summary {
           width: 100%;
           margin-left: 0;
@@ -632,6 +651,7 @@
         .calendar {
           min-width: 780px;
         }
+        .calendar { height:auto; grid-template-rows:repeat(6,118px); }
         .day {
           min-height: 128px;
         }
@@ -643,10 +663,11 @@
           display: none;
         }
       }
-      @media (min-width:801px) and (max-width:1100px) {
-        header { flex-wrap:wrap; }
-        header .topbar { order:3; flex-basis:100%; margin:2px 0 0; }
-        .calendar { height:auto; grid-template-rows:repeat(6,115px); }
+      @media (max-width:620px) {
+        header .month-title { min-width:105px; font-size:.86rem; padding:4px 6px; }
+        header #today { display:none; }
+        header #add { padding:7px 9px; font-size:.76rem; }
+        header .account-area .saved, header #logout { display:none; }
       }
     </style>
   </head>
@@ -1302,6 +1323,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-74"></script>
+    <script src="./app.js?v=20261210-75"></script>
   </body>
 </html>

@@ -1253,7 +1253,7 @@ async function sendBackupNow() {
     button.textContent = "Sending…";
     message.style.color = "#36536f";
     message.textContent = "Preparing and emailing the backup…";
-    const result = await request("/functions/v1/calendar-email-backup", {
+    const result = await request("/functions/v1/quick-action", {
       method: "POST",
       body: JSON.stringify({ action: "send_now" }),
     });

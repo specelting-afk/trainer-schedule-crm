@@ -14,11 +14,35 @@ let notes = [],
   isAdmin = false,
   adminTrainers = [],
   adminMode = "edit",
-  crmSettings = { booking_notice_months: 1, booking_notice_days: 15 },
-  holidays = [];
+  crmSettings = { booking_notice_months: 1, booking_notice_days: 15, rest_days: [0] },
+  holidays = [],
+  blockedDates = [];
 const TRAINING_TYPES = [
   "AutoCount Accounting", "AutoCount Stock", "AutoCount POS", "Payroll",
   "AI Training", "Leadership", "Marketing", "Other",
+];
+const SARAWAK_2027_HOLIDAYS = [
+  ["2027-01-01", "New Year's Day"],
+  ["2027-02-06", "Chinese New Year"],
+  ["2027-02-07", "Chinese New Year (Day 2)"],
+  ["2027-02-08", "Chinese New Year Replacement Holiday"],
+  ["2027-03-10", "Hari Raya Aidilfitri"],
+  ["2027-03-11", "Hari Raya Aidilfitri (Day 2)"],
+  ["2027-03-26", "Good Friday"],
+  ["2027-05-01", "Labour Day"],
+  ["2027-05-17", "Hari Raya Aidiladha"],
+  ["2027-05-20", "Wesak Day"],
+  ["2027-06-01", "Gawai Dayak"],
+  ["2027-06-02", "Gawai Dayak (Day 2)"],
+  ["2027-06-06", "Awal Muharam"],
+  ["2027-06-07", "Agong's Birthday / Awal Muharram Holiday"],
+  ["2027-07-22", "Sarawak Independence Day"],
+  ["2027-08-15", "Maulidur Rasul"],
+  ["2027-08-16", "Maulidur Rasul Replacement Holiday"],
+  ["2027-08-31", "National Day"],
+  ["2027-09-16", "Malaysia Day"],
+  ["2027-10-09", "Birthday of the Governor of Sarawak"],
+  ["2027-12-25", "Christmas Day"],
 ];
 view.setDate(1);
 const $ = (s) => document.querySelector(s),
@@ -294,12 +318,14 @@ async function loadNotes() {
   }
 }
 async function loadCalendarSettings() {
-  const [settingsRows, holidayRows] = await Promise.all([
-    request("/rest/v1/crm_settings?select=booking_notice_months,booking_notice_days&id=eq.1&limit=1"),
+  const [settingsRows, holidayRows, blockedRows] = await Promise.all([
+    request("/rest/v1/crm_settings?select=booking_notice_months,booking_notice_days,rest_days&id=eq.1&limit=1"),
     request("/rest/v1/public_holidays?select=holiday_date,name,local_name,source,region&order=holiday_date.asc"),
+    request("/rest/v1/blocked_dates?select=id,blocked_date,reason&order=blocked_date.asc"),
   ]);
   crmSettings = settingsRows[0] || crmSettings;
   holidays = holidayRows || [];
+  blockedDates = blockedRows || [];
 }
 function addNoticePeriod(value) {
   const [year, month, day] = value.split("-").map(Number);
@@ -312,6 +338,20 @@ function addNoticePeriod(value) {
 function holidayConflicts(from, to) {
   return holidays.filter((holiday) => holiday.holiday_date >= from && holiday.holiday_date <= to);
 }
+function blockedConflicts(from, to) {
+  const results = blockedDates
+    .filter((item) => item.blocked_date >= from && item.blocked_date <= to)
+    .map((item) => `${item.blocked_date} – ${item.reason}`);
+  const cursor = new Date(`${from}T00:00:00`);
+  const end = new Date(`${to}T00:00:00`);
+  const restDays = crmSettings.rest_days || [0];
+  while (cursor <= end) {
+    if (restDays.includes(cursor.getDay()))
+      results.push(`${dateKey(cursor)} – Weekly rest day`);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return [...new Set(results)];
+}
 function bookingWarnings(from, to) {
   const { selected, minimum } = addNoticePeriod(from);
   const warnings = [];
@@ -322,6 +362,9 @@ function bookingWarnings(from, to) {
   if (clashes.length) {
     warnings.push(`The selected dates include public holiday(s): ${clashes.map((item) => `${item.holiday_date} – ${item.local_name || item.name}`).join(", ")}.`);
   }
+  const blocked = blockedConflicts(from, to);
+  if (blocked.length)
+    warnings.push(`The selected dates include unavailable day(s): ${blocked.join(", ")}.`);
   return warnings;
 }
 function filtered() {
@@ -377,8 +420,10 @@ function render() {
     d.setDate(start.getDate() + i);
     const key = dateKey(d),
       holiday = holidays.find((item) => item.holiday_date === key),
+      blocked = blockedDates.find((item) => item.blocked_date === key),
+      weeklyRest = (crmSettings.rest_days || [0]).includes(d.getDay()),
       items = list.filter((n) => n.dateKey <= key && (n.endDate || n.dateKey) >= key);
-    html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""} ${holiday ? "holiday" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div>${holiday ? `<span class="holiday-label" title="${esc(holiday.local_name || holiday.name)}">Holiday · ${esc(holiday.local_name || holiday.name)}</span>` : ""}<div class="entries">${items
+    html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""} ${holiday ? "holiday" : ""} ${blocked || weeklyRest ? "blocked" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div>${holiday ? `<span class="holiday-label" title="${esc(holiday.local_name || holiday.name)}">Holiday · ${esc(holiday.local_name || holiday.name)}</span>` : ""}${blocked || weeklyRest ? `<span class="blocked-label" title="${esc(blocked?.reason || "Weekly rest day")}">Unavailable · ${esc(blocked?.reason || "Rest day")}</span>` : ""}<div class="entries">${items
       .slice(0, 3)
       .map((n) => {
         const color = trainerColor(n);
@@ -1077,12 +1122,32 @@ function renderHolidaySummary() {
     ? rows.map((item) => `<div class="holiday-row"><strong>${esc(item.holiday_date)}</strong><span>${esc(item.local_name || item.name)}</span></div>`).join("")
     : '<div class="holiday-row"><span>No holidays imported for this year yet.</span></div>';
 }
+function renderBlockedDates() {
+  $("#blockedDateSummary").innerHTML = blockedDates.length
+    ? blockedDates.map((item) => `<div class="holiday-row"><strong>${esc(item.blocked_date)}</strong><span>${esc(item.reason)}</span><button class="blocked-delete" type="button" data-delete-block="${esc(item.id)}">Remove</button></div>`).join("")
+    : '<div class="holiday-row"><span>No specific dates blocked.</span></div>';
+  document.querySelectorAll("[data-delete-block]").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("Remove this blocked date?")) return;
+      try {
+        await request(`/rest/v1/blocked_dates?id=${eq(button.dataset.deleteBlock)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        await loadCalendarSettings();
+        renderBlockedDates();
+        render();
+      } catch (error) { showNotice(error.message, true); }
+    };
+  });
+}
 $("#manageSettings").onclick = () => {
   $("#noticeMonths").value = crmSettings.booking_notice_months ?? 1;
   $("#noticeDays").value = crmSettings.booking_notice_days ?? 15;
   $("#holidayYear").value = 2027;
   $("#settingsMessage").textContent = "";
+  document.querySelectorAll("#restDayOptions input").forEach((input) => {
+    input.checked = (crmSettings.rest_days || [0]).includes(Number(input.value));
+  });
   renderHolidaySummary();
+  renderBlockedDates();
   $("#settingsDialog").showModal();
 };
 $("#cancelSettings").onclick = () => $("#settingsDialog").close();
@@ -1092,6 +1157,7 @@ $("#settingsForm").onsubmit = async (event) => {
   const values = {
     booking_notice_months: Number($("#noticeMonths").value),
     booking_notice_days: Number($("#noticeDays").value),
+    rest_days: [...document.querySelectorAll("#restDayOptions input:checked")].map((input) => Number(input.value)),
     updated_at: new Date().toISOString(),
   };
   try {
@@ -1101,8 +1167,35 @@ $("#settingsForm").onsubmit = async (event) => {
       body: JSON.stringify(values),
     });
     crmSettings = values;
+    render();
     $("#settingsMessage").style.color = "#21673c";
     $("#settingsMessage").textContent = "Booking notice setting saved.";
+  } catch (error) {
+    $("#settingsMessage").style.color = "#b42f2f";
+    $("#settingsMessage").textContent = error.message;
+  }
+};
+$("#addBlockedDate").onclick = async () => {
+  const blockedDate = $("#blockedDate").value;
+  const reason = $("#blockedReason").value.trim();
+  if (!blockedDate || !reason) {
+    $("#settingsMessage").style.color = "#b42f2f";
+    $("#settingsMessage").textContent = "Please enter both the blocked date and reason.";
+    return;
+  }
+  try {
+    await request("/rest/v1/blocked_dates?on_conflict=blocked_date", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ blocked_date: blockedDate, reason }),
+    });
+    $("#blockedDate").value = "";
+    $("#blockedReason").value = "";
+    await loadCalendarSettings();
+    renderBlockedDates();
+    render();
+    $("#settingsMessage").style.color = "#21673c";
+    $("#settingsMessage").textContent = "Unavailable date saved.";
   } catch (error) {
     $("#settingsMessage").style.color = "#b42f2f";
     $("#settingsMessage").textContent = error.message;
@@ -1114,13 +1207,12 @@ $("#importHolidays").onclick = async () => {
   message.style.color = "#52606f";
   message.textContent = `Retrieving ${year} Malaysia and Sarawak holidays…`;
   try {
-    const response = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/MY`);
-    if (!response.ok) throw new Error("The holiday website did not return a holiday list.");
-    const incoming = await response.json();
-    const sarawak = incoming.filter((item) =>
-      item.global || !item.counties?.length || item.counties.includes("MY-13"),
-    );
-    const unique = [...new Map(sarawak.map((item) => [item.date, item])).values()];
+    let unique = [];
+    if (year === 2027) {
+      unique = SARAWAK_2027_HOLIDAYS.map(([date, name]) => ({
+        date, name, localName: name, global: false,
+      }));
+    }
     if (!unique.length) throw new Error("No Malaysia/Sarawak holidays were returned for this year.");
     await request("/rest/v1/public_holidays?on_conflict=holiday_date", {
       method: "POST",
@@ -1129,7 +1221,7 @@ $("#importHolidays").onclick = async () => {
         holiday_date: item.date,
         name: item.name || item.localName,
         local_name: item.localName || item.name,
-        source: `https://date.nager.at/api/v3/PublicHolidays/${year}/MY`,
+        source: "https://publicholidays.com.my/sarawak/",
         region: item.global ? "Malaysia" : "Sarawak",
       }))),
     });
@@ -1137,7 +1229,7 @@ $("#importHolidays").onclick = async () => {
     renderHolidaySummary();
     render();
     message.style.color = "#21673c";
-    message.textContent = `${unique.length} holiday dates retrieved and saved. This import only needs to be run once.`;
+    message.textContent = `${unique.length} Sarawak holiday dates saved using PublicHolidays.com.my as the reference. This import only needs to be run once.`;
   } catch (error) {
     message.style.color = "#b42f2f";
     message.textContent = `${error.message} You can try again later.`;

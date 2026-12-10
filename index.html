@@ -97,6 +97,12 @@
       .holiday-row { display:flex; gap:10px; padding:7px 9px; border-bottom:1px solid var(--line); font-size:.78rem; }
       .holiday-row:last-child { border-bottom:0; }
       .holiday-row strong { min-width:82px; }
+      .rest-day-options { display:flex; flex-wrap:wrap; gap:7px; }
+      .rest-day-options label { display:flex; align-items:center; gap:5px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:.78rem; font-weight:700; }
+      .blocked-date-form { display:grid; grid-template-columns:150px minmax(180px,1fr) auto; gap:8px; align-items:end; margin-top:14px; }
+      .blocked-date-form .field { margin:0; }
+      .blocked-delete { margin-left:auto; border:0; background:#ffe4e4; color:#9a2929; border-radius:6px; padding:3px 7px; }
+      @media (max-width:620px) { .blocked-date-form { grid-template-columns:1fr; } }
       .mail-button { position:relative; min-width:35px; font-size:1rem; }
       .mail-badge { position:absolute; right:-5px; top:-7px; min-width:18px; height:18px; display:grid; place-items:center; padding:0 4px; border-radius:10px; background:#d94343; color:#fff; font-size:.65rem; font-weight:850; }
       #notificationDialog { max-width:600px; }
@@ -326,8 +332,10 @@
         background: var(--today);
       }
       .day.holiday { background:#fff5f5; }
+      .day.blocked { background:#f0f1f3; }
       .day.holiday.today { background:linear-gradient(135deg,var(--today),#fff1f1); }
       .holiday-label { display:block; margin:-3px 0 6px; padding:3px 5px; border-radius:5px; background:#ffe1e1; color:#9a2929; font-size:.63rem; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .blocked-label { display:block; margin:-3px 0 6px; padding:3px 5px; border-radius:5px; background:#dfe3e8; color:#465261; font-size:.63rem; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .day-head {
         display: flex;
         justify-content: space-between;
@@ -882,13 +890,26 @@
           <div class="field"><label for="noticeDays">Additional days</label><input id="noticeDays" type="number" min="0" max="365" required /></div>
         </div>
         <div class="holiday-tools">
+          <h3>Weekly rest days</h3>
+          <p>These weekdays will be marked unavailable every month.</p>
+          <div class="rest-day-options" id="restDayOptions">
+            <label><input type="checkbox" value="1">Mon</label><label><input type="checkbox" value="2">Tue</label><label><input type="checkbox" value="3">Wed</label><label><input type="checkbox" value="4">Thu</label><label><input type="checkbox" value="5">Fri</label><label><input type="checkbox" value="6">Sat</label><label><input type="checkbox" value="0">Sun</label>
+          </div>
+        </div>
+        <div class="holiday-tools">
           <h3>Public holidays</h3>
-          <p>Import Malaysia and Sarawak public holidays once from the Nager.Date public holiday service. Imported days are saved in Supabase and shown on the calendar.</p>
+          <p>Import the 2027 Sarawak holiday list using <a href="https://publicholidays.com.my/sarawak/" target="_blank" rel="noopener">PublicHolidays.com.my</a> as the reference. Imported days are saved in Supabase.</p>
           <div class="settings-grid">
             <div class="field"><label for="holidayYear">Year</label><input id="holidayYear" type="number" min="2026" max="2100" value="2027" required /></div>
             <div class="field"><label>&nbsp;</label><button class="secondary" id="importHolidays" type="button">Retrieve holidays</button></div>
           </div>
           <div class="holiday-summary" id="holidaySummary"></div>
+        </div>
+        <div class="holiday-tools">
+          <h3>Specific blocked dates</h3>
+          <p>Block company events, dealer conferences or any other unavailable date.</p>
+          <div class="blocked-date-form"><div class="field"><label for="blockedDate">Date</label><input id="blockedDate" type="date" /></div><div class="field"><label for="blockedReason">Reason</label><input id="blockedReason" maxlength="100" placeholder="e.g. Dealer Conference" /></div><button class="secondary" id="addBlockedDate" type="button">Block date</button></div>
+          <div class="holiday-summary" id="blockedDateSummary"></div>
         </div>
         <div class="admin-message" id="settingsMessage" role="status"></div>
         <div class="modal-actions"><span></span><div class="right-actions"><button class="secondary" id="cancelSettings" type="button">Cancel</button><button class="primary" type="submit">Save settings</button></div></div>
@@ -1233,6 +1254,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-69"></script>
+    <script src="./app.js?v=20261210-71"></script>
   </body>
 </html>

@@ -89,6 +89,9 @@
       .header-button { border:1px solid rgba(255,255,255,.38); background:transparent; color:#fff; border-radius:7px; padding:5px 9px; font-size:.82rem; }
       .admin-button { border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.09); }
       .settings-note { margin:0 0 12px; padding:10px 12px; border-radius:8px; background:#edf4fb; color:#36536f; font-size:.84rem; }
+      .settings-check { display:flex; align-items:flex-start; gap:9px; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:.9rem; font-weight:700; }
+      .settings-check input { margin-top:3px; transform:scale(1.2); }
+      .message-editor { min-height:105px !important; font-size:1rem !important; line-height:1.5; }
       .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
       .holiday-tools { margin-top:18px; padding-top:15px; border-top:1px solid var(--line); }
       .holiday-tools h3 { margin:0 0 5px; }
@@ -336,6 +339,21 @@
       .day.holiday.today { background:linear-gradient(135deg,var(--today),#fff1f1); }
       .holiday-label { display:block; margin:-3px 0 6px; padding:3px 5px; border-radius:5px; background:#ffe1e1; color:#9a2929; font-size:.63rem; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .blocked-label { display:block; margin:-3px 0 6px; padding:3px 5px; border-radius:5px; background:#dfe3e8; color:#465261; font-size:.63rem; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      #bookingWarningDialog { max-width:620px; }
+      .warning-modal { padding:26px; }
+      .warning-icon { width:54px; height:54px; display:grid; place-items:center; border-radius:50%; background:#fff0d8; color:#ad6200; font-size:1.8rem; }
+      .warning-header { display:flex; align-items:center; gap:14px; margin-bottom:15px; }
+      .warning-header h2 { margin:0; font-size:1.45rem; }
+      .warning-body { padding:15px 17px; border:1px solid #efcf9e; border-radius:10px; background:#fff9ef; color:#3e3324; font-size:1.08rem; line-height:1.55; }
+      .warning-body p { margin:0 0 12px; }
+      .warning-body p:last-child { margin-bottom:0; }
+      .warning-body strong { color:#a34816; font-weight:900; }
+      .warning-blocked { margin-top:13px; padding:11px 13px; border-radius:8px; background:#ffe5e5; color:#922b2b; font-size:1rem; font-weight:800; }
+      .warning-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
+      .warning-actions button { min-height:46px; padding:10px 18px; font-size:1rem; }
+      .fields label { font-size:.94rem; }
+      .fields input, .fields select, .fields textarea { font-size:1rem; }
+      .holiday-label, .blocked-label { font-size:.72rem; padding:4px 6px; }
       .day-head {
         display: flex;
         justify-content: space-between;
@@ -889,11 +907,17 @@
           <div class="field"><label for="noticeMonths">Advance months</label><input id="noticeMonths" type="number" min="0" max="24" required /></div>
           <div class="field"><label for="noticeDays">Additional days</label><input id="noticeDays" type="number" min="0" max="365" required /></div>
         </div>
+        <div class="field" style="margin-top:12px"><label for="bookingWarningMessage">Advance-booking reminder message</label><textarea class="message-editor" id="bookingWarningMessage" maxlength="600" placeholder="Marketing team needs time to promote the training."></textarea><small>Use **double asterisks** around words you want to display in bold.</small></div>
         <div class="holiday-tools">
           <h3>Weekly rest days</h3>
           <p>These weekdays will be marked unavailable every month.</p>
           <div class="rest-day-options" id="restDayOptions">
             <label><input type="checkbox" value="1">Mon</label><label><input type="checkbox" value="2">Tue</label><label><input type="checkbox" value="3">Wed</label><label><input type="checkbox" value="4">Thu</label><label><input type="checkbox" value="5">Fri</label><label><input type="checkbox" value="6">Sat</label><label><input type="checkbox" value="0">Sun</label>
+          </div>
+          <div class="fields" style="margin-top:12px">
+            <label class="settings-check"><input id="allowRestDayBooking" type="checkbox"><span>Allow trainers to proceed on weekly rest days after a warning</span></label>
+            <label class="settings-check"><input id="allowHolidayBooking" type="checkbox"><span>Allow trainers to proceed on public holidays after a warning</span></label>
+            <label class="settings-check"><input id="allowBlockedDateBooking" type="checkbox"><span>Allow trainers to proceed on specifically blocked dates after a warning</span></label>
           </div>
         </div>
         <div class="holiday-tools">
@@ -914,6 +938,14 @@
         <div class="admin-message" id="settingsMessage" role="status"></div>
         <div class="modal-actions"><span></span><div class="right-actions"><button class="secondary" id="cancelSettings" type="button">Cancel</button><button class="primary" type="submit">Save settings</button></div></div>
       </form>
+    </dialog>
+    <dialog id="bookingWarningDialog">
+      <div class="modal warning-modal">
+        <div class="warning-header"><div class="warning-icon">!</div><h2 id="bookingWarningTitle">Please review this date</h2></div>
+        <div class="warning-body" id="bookingWarningBody"></div>
+        <div class="warning-blocked" id="bookingBlockedMessage" hidden>This date is unavailable. Please choose another date.</div>
+        <div class="warning-actions"><button class="secondary" id="cancelBookingWarning" type="button">Go back</button><button class="primary" id="proceedBookingWarning" type="button">Proceed anyway</button></div>
+      </div>
     </dialog>
     <dialog id="notificationDialog">
       <div class="modal">
@@ -1254,6 +1286,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-72"></script>
+    <script src="./app.js?v=20261210-73"></script>
   </body>
 </html>

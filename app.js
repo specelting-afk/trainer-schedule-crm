@@ -14,7 +14,15 @@ let notes = [],
   isAdmin = false,
   adminTrainers = [],
   adminMode = "edit",
-  crmSettings = { booking_notice_months: 1, booking_notice_days: 15, rest_days: [0] },
+  crmSettings = {
+    booking_notice_months: 1,
+    booking_notice_days: 15,
+    rest_days: [0],
+    booking_warning_message: "The **marketing team needs time to promote** the training. Please submit training requests early.",
+    allow_holiday_booking: false,
+    allow_rest_day_booking: false,
+    allow_blocked_date_booking: false,
+  },
   holidays = [],
   blockedDates = [];
 const TRAINING_TYPES = [
@@ -321,7 +329,7 @@ async function loadNotes() {
 }
 async function loadCalendarSettings() {
   const [settingsRows, holidayRows, blockedRows] = await Promise.all([
-    request("/rest/v1/crm_settings?select=booking_notice_months,booking_notice_days,rest_days&id=eq.1&limit=1"),
+    request("/rest/v1/crm_settings?select=booking_notice_months,booking_notice_days,rest_days,booking_warning_message,allow_holiday_booking,allow_rest_day_booking,allow_blocked_date_booking&id=eq.1&limit=1"),
     request("/rest/v1/public_holidays?select=holiday_date,name,local_name,source,region&order=holiday_date.asc"),
     request("/rest/v1/blocked_dates?select=id,blocked_date,reason&order=blocked_date.asc"),
   ]);
@@ -357,17 +365,50 @@ function blockedConflicts(from, to) {
 function bookingWarnings(from, to) {
   const { selected, minimum } = addNoticePeriod(from);
   const warnings = [];
+  let prohibited = false;
   if (selected < minimum) {
-    warnings.push(`This request is earlier than the required ${crmSettings.booking_notice_months || 0} month(s) and ${crmSettings.booking_notice_days || 0} day(s) notice. The recommended earliest date is ${minimum.toLocaleDateString("en-MY")}.`);
+    warnings.push(`${crmSettings.booking_warning_message || "Please submit training requests early."}\n\nThis request is earlier than the required **${crmSettings.booking_notice_months || 0} month(s) and ${crmSettings.booking_notice_days || 0} day(s)** notice. The recommended earliest date is **${minimum.toLocaleDateString("en-MY")}**.`);
   }
   const clashes = holidayConflicts(from, to);
   if (clashes.length) {
-    warnings.push(`The selected dates include public holiday(s): ${clashes.map((item) => `${item.holiday_date} – ${item.local_name || item.name}`).join(", ")}.`);
+    warnings.push(`The selected dates include **public holiday(s)**: ${clashes.map((item) => `${item.holiday_date} – ${item.local_name || item.name}`).join(", ")}.`);
+    if (!crmSettings.allow_holiday_booking) prohibited = true;
   }
-  const blocked = blockedConflicts(from, to);
-  if (blocked.length)
-    warnings.push(`The selected dates include unavailable day(s): ${blocked.join(", ")}.`);
-  return warnings;
+  const specific = blockedDates.filter((item) => item.blocked_date >= from && item.blocked_date <= to);
+  if (specific.length) {
+    warnings.push(`The selected dates include **specifically blocked date(s)**: ${specific.map((item) => `${item.blocked_date} – ${item.reason}`).join(", ")}.`);
+    if (!crmSettings.allow_blocked_date_booking) prohibited = true;
+  }
+  const restDays = blockedConflicts(from, to).filter((item) => item.endsWith("Weekly rest day"));
+  if (restDays.length) {
+    warnings.push(`The selected dates include **weekly rest day(s)**: ${restDays.join(", ")}.`);
+    if (!crmSettings.allow_rest_day_booking) prohibited = true;
+  }
+  return { warnings, prohibited };
+}
+function formatWarningText(value) {
+  return esc(value)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+function showBookingWarning(messages, prohibited) {
+  return new Promise((resolve) => {
+    const dialog = $("#bookingWarningDialog");
+    $("#bookingWarningTitle").textContent = prohibited ? "This date is unavailable" : "Please review this request";
+    $("#bookingWarningBody").innerHTML = messages.map(formatWarningText).join("");
+    $("#bookingBlockedMessage").hidden = !prohibited;
+    $("#proceedBookingWarning").hidden = prohibited;
+    const finish = (result) => {
+      dialog.close();
+      resolve(result);
+    };
+    $("#cancelBookingWarning").onclick = () => finish(false);
+    $("#proceedBookingWarning").onclick = () => finish(true);
+    dialog.oncancel = (event) => { event.preventDefault(); finish(false); };
+    dialog.showModal();
+  });
 }
 function filtered() {
   const q = $("#search").value.trim().toLowerCase(),
@@ -662,8 +703,11 @@ async function saveCurrent(e) {
     showNotice("Please enter a valid start and end time.", true);
     return;
   }
-  const warnings = bookingWarnings(date, endDate);
-  if (warnings.length && !confirm(`${warnings.join("\n\n")}\n\nDo you want to proceed with this training request?`)) return;
+  const warningResult = bookingWarnings(date, endDate);
+  if (warningResult.warnings.length) {
+    const proceed = await showBookingWarning(warningResult.warnings, warningResult.prohibited);
+    if (!proceed) return;
+  }
   const data = {
     title,
     trainer,
@@ -1143,6 +1187,10 @@ function renderBlockedDates() {
 $("#manageSettings").onclick = () => {
   $("#noticeMonths").value = crmSettings.booking_notice_months ?? 1;
   $("#noticeDays").value = crmSettings.booking_notice_days ?? 15;
+  $("#bookingWarningMessage").value = crmSettings.booking_warning_message || "";
+  $("#allowHolidayBooking").checked = Boolean(crmSettings.allow_holiday_booking);
+  $("#allowRestDayBooking").checked = Boolean(crmSettings.allow_rest_day_booking);
+  $("#allowBlockedDateBooking").checked = Boolean(crmSettings.allow_blocked_date_booking);
   $("#holidayYear").value = 2027;
   $("#settingsMessage").textContent = "";
   document.querySelectorAll("#restDayOptions input").forEach((input) => {
@@ -1160,6 +1208,10 @@ $("#settingsForm").onsubmit = async (event) => {
     booking_notice_months: Number($("#noticeMonths").value),
     booking_notice_days: Number($("#noticeDays").value),
     rest_days: [...document.querySelectorAll("#restDayOptions input:checked")].map((input) => Number(input.value)),
+    booking_warning_message: $("#bookingWarningMessage").value.trim(),
+    allow_holiday_booking: $("#allowHolidayBooking").checked,
+    allow_rest_day_booking: $("#allowRestDayBooking").checked,
+    allow_blocked_date_booking: $("#allowBlockedDateBooking").checked,
     updated_at: new Date().toISOString(),
   };
   try {

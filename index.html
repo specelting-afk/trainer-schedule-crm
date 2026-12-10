@@ -79,6 +79,10 @@
       header .metric span { color:#d6e0ed; font-size:.65rem; }
       header .metric strong { color:#fff; font-size:.9rem; }
       header #add { padding:8px 13px; font-size:.84rem; }
+      header .filters { display:flex; align-items:center; flex:0 1 430px; min-width:260px; gap:6px; margin:0; }
+      header .filters input, header .filters select { min-height:34px; height:34px; border-color:rgba(255,255,255,.34); }
+      header .filters input { flex:1; min-width:120px; background:#fff; }
+      header .filters select { flex:0 0 125px; padding:0 8px; }
       .brand {
         display: flex;
         align-items: center;
@@ -625,6 +629,8 @@
         header .month-title { min-width:132px; font-size:.98rem; }
         header #today { padding:6px 10px; }
         header #add { white-space:nowrap; }
+        header .filters { flex-basis:300px; min-width:220px; }
+        header .filters select { flex-basis:108px; }
         .account-area { gap:5px; }
       }
       @media (max-width: 800px) {
@@ -634,7 +640,9 @@
           height:auto;
           display:block;
         }
+        header { flex-wrap:wrap; }
         header .topbar { flex-direction:row; align-items:center; order:initial; flex-basis:auto; }
+        header .filters { order:4; flex:1 0 100%; max-width:none; }
         .top-summary {
           width: 100%;
           margin-left: 0;
@@ -675,6 +683,7 @@
         header #today { display:none; }
         header #add { padding:7px 9px; font-size:.76rem; }
         header .account-area .saved, header #logout { display:none; }
+        header .filters { display:flex; }
       }
     </style>
   </head>
@@ -750,7 +759,7 @@
           <option value="finished">Finished</option>
           <option value="other">Other</option>
         </select>
-        <button class="secondary" id="exportCsv" type="button">
+        <button class="secondary" id="exportCsv" type="button" hidden>
           Export to Excel
         </button>
       </section>
@@ -1332,6 +1341,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-76"></script>
+    <script src="./app.js?v=20261210-77"></script>
   </body>
 </html>

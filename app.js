@@ -13,7 +13,9 @@ let notes = [],
   currentTrainer = null,
   isAdmin = false,
   adminTrainers = [],
-  adminMode = "edit";
+  adminMode = "edit",
+  crmSettings = { booking_notice_months: 1, booking_notice_days: 15 },
+  holidays = [];
 const TRAINING_TYPES = [
   "AutoCount Accounting", "AutoCount Stock", "AutoCount POS", "Payroll",
   "AI Training", "Leadership", "Marketing", "Other",
@@ -179,6 +181,7 @@ async function saveSchedule(data, id = null) {
     rejection_reason: isAdmin
       ? data.rejectionReason || null
       : null,
+    late_booking: Boolean(data.lateBooking),
   };
   if (id)
     await request(`/rest/v1/schedule_entries?id=${eq(id)}`, {
@@ -228,6 +231,7 @@ function normalise(n) {
     endTime: (n.end_time || n.endTime || "").slice(0, 5),
     approvalStatus: n.approval_status || n.approvalStatus || "pending",
     rejectionReason: n.rejection_reason || n.rejectionReason || "",
+    lateBooking: Boolean(n.late_booking ?? n.lateBooking),
     status: (n.status || "").replace("in_progress", "in-progress"),
     trainer: n.trainer?.name || n.trainer || "",
     trainerId: n.trainer?.id || n.trainer_id || n.trainerId || "",
@@ -289,6 +293,37 @@ async function loadNotes() {
     showNotice(e.message, true);
   }
 }
+async function loadCalendarSettings() {
+  const [settingsRows, holidayRows] = await Promise.all([
+    request("/rest/v1/crm_settings?select=booking_notice_months,booking_notice_days&id=eq.1&limit=1"),
+    request("/rest/v1/public_holidays?select=holiday_date,name,local_name,source,region&order=holiday_date.asc"),
+  ]);
+  crmSettings = settingsRows[0] || crmSettings;
+  holidays = holidayRows || [];
+}
+function addNoticePeriod(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  const minimum = new Date();
+  minimum.setHours(0, 0, 0, 0);
+  minimum.setMonth(minimum.getMonth() + Number(crmSettings.booking_notice_months || 0));
+  minimum.setDate(minimum.getDate() + Number(crmSettings.booking_notice_days || 0));
+  return { selected: new Date(year, month - 1, day), minimum };
+}
+function holidayConflicts(from, to) {
+  return holidays.filter((holiday) => holiday.holiday_date >= from && holiday.holiday_date <= to);
+}
+function bookingWarnings(from, to) {
+  const { selected, minimum } = addNoticePeriod(from);
+  const warnings = [];
+  if (selected < minimum) {
+    warnings.push(`This request is earlier than the required ${crmSettings.booking_notice_months || 0} month(s) and ${crmSettings.booking_notice_days || 0} day(s) notice. The recommended earliest date is ${minimum.toLocaleDateString("en-MY")}.`);
+  }
+  const clashes = holidayConflicts(from, to);
+  if (clashes.length) {
+    warnings.push(`The selected dates include public holiday(s): ${clashes.map((item) => `${item.holiday_date} – ${item.local_name || item.name}`).join(", ")}.`);
+  }
+  return warnings;
+}
 function filtered() {
   const q = $("#search").value.trim().toLowerCase(),
     status = $("#statusFilter").value;
@@ -341,8 +376,9 @@ function render() {
     const d = new Date(start);
     d.setDate(start.getDate() + i);
     const key = dateKey(d),
+      holiday = holidays.find((item) => item.holiday_date === key),
       items = list.filter((n) => n.dateKey <= key && (n.endDate || n.dateKey) >= key);
-    html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div><div class="entries">${items
+    html += `<div class="day ${d.getMonth() !== view.getMonth() ? "out" : ""} ${key === today ? "today" : ""} ${holiday ? "holiday" : ""}" data-date="${key}"><div class="day-head"><span class="day-number">${d.getDate()}</span><button class="add-day" data-add="${key}" aria-label="Add note on ${key}">+</button></div>${holiday ? `<span class="holiday-label" title="${esc(holiday.local_name || holiday.name)}">Holiday · ${esc(holiday.local_name || holiday.name)}</span>` : ""}<div class="entries">${items
       .slice(0, 3)
       .map((n) => {
         const color = trainerColor(n);
@@ -579,6 +615,8 @@ async function saveCurrent(e) {
     showNotice("Please enter a valid start and end time.", true);
     return;
   }
+  const warnings = bookingWarnings(date, endDate);
+  if (warnings.length && !confirm(`${warnings.join("\n\n")}\n\nDo you want to proceed with this training request?`)) return;
   const data = {
     title,
     trainer,
@@ -597,6 +635,7 @@ async function saveCurrent(e) {
     content: $("#noteContent").value.trim(),
     approvalStatus: existing?.approvalStatus || (isAdmin ? "approved" : "pending"),
     rejectionReason: existing?.rejectionReason || "",
+    lateBooking: addNoticePeriod(date).selected < addNoticePeriod(date).minimum,
   };
   try {
     const saved = await api(
@@ -838,6 +877,7 @@ async function signIn(email, password) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(result));
   $("#authGate").hidden = true;
   await loadIdentity();
+  await loadCalendarSettings();
   await loadNotes();
 }
 
@@ -856,6 +896,7 @@ async function loadIdentity() {
     isAdmin = false;
   }
   $("#manageTrainers").hidden = !isAdmin;
+  $("#manageSettings").hidden = !isAdmin;
   $("#syncLabel").textContent = currentTrainer
     ? `${currentTrainer.name}${currentTrainer.trainer_code ? ` (${currentTrainer.trainer_code})` : ""}`
     : currentUser.email || "Synced across devices";
@@ -866,6 +907,7 @@ async function restoreSession() {
     session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
     if (!session?.access_token) return false;
     await loadIdentity();
+    await loadCalendarSettings();
     $("#authGate").hidden = true;
     return true;
   } catch {
@@ -1025,6 +1067,80 @@ $("#adminTrainerForm").onsubmit = async (event) => {
   } catch (error) {
     message.style.color = "#b42f2f";
     message.textContent = error.message;
+  }
+};
+
+function renderHolidaySummary() {
+  const year = String($("#holidayYear")?.value || "2027");
+  const rows = holidays.filter((item) => item.holiday_date.startsWith(`${year}-`));
+  $("#holidaySummary").innerHTML = rows.length
+    ? rows.map((item) => `<div class="holiday-row"><strong>${esc(item.holiday_date)}</strong><span>${esc(item.local_name || item.name)}</span></div>`).join("")
+    : '<div class="holiday-row"><span>No holidays imported for this year yet.</span></div>';
+}
+$("#manageSettings").onclick = () => {
+  $("#noticeMonths").value = crmSettings.booking_notice_months ?? 1;
+  $("#noticeDays").value = crmSettings.booking_notice_days ?? 15;
+  $("#holidayYear").value = 2027;
+  $("#settingsMessage").textContent = "";
+  renderHolidaySummary();
+  $("#settingsDialog").showModal();
+};
+$("#cancelSettings").onclick = () => $("#settingsDialog").close();
+$("#holidayYear").onchange = renderHolidaySummary;
+$("#settingsForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const values = {
+    booking_notice_months: Number($("#noticeMonths").value),
+    booking_notice_days: Number($("#noticeDays").value),
+    updated_at: new Date().toISOString(),
+  };
+  try {
+    await request("/rest/v1/crm_settings?id=eq.1", {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(values),
+    });
+    crmSettings = values;
+    $("#settingsMessage").style.color = "#21673c";
+    $("#settingsMessage").textContent = "Booking notice setting saved.";
+  } catch (error) {
+    $("#settingsMessage").style.color = "#b42f2f";
+    $("#settingsMessage").textContent = error.message;
+  }
+};
+$("#importHolidays").onclick = async () => {
+  const year = Number($("#holidayYear").value);
+  const message = $("#settingsMessage");
+  message.style.color = "#52606f";
+  message.textContent = `Retrieving ${year} Malaysia and Sarawak holidays…`;
+  try {
+    const response = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/MY`);
+    if (!response.ok) throw new Error("The holiday website did not return a holiday list.");
+    const incoming = await response.json();
+    const sarawak = incoming.filter((item) =>
+      item.global || !item.counties?.length || item.counties.includes("MY-13"),
+    );
+    const unique = [...new Map(sarawak.map((item) => [item.date, item])).values()];
+    if (!unique.length) throw new Error("No Malaysia/Sarawak holidays were returned for this year.");
+    await request("/rest/v1/public_holidays?on_conflict=holiday_date", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(unique.map((item) => ({
+        holiday_date: item.date,
+        name: item.name || item.localName,
+        local_name: item.localName || item.name,
+        source: `https://date.nager.at/api/v3/PublicHolidays/${year}/MY`,
+        region: item.global ? "Malaysia" : "Sarawak",
+      }))),
+    });
+    await loadCalendarSettings();
+    renderHolidaySummary();
+    render();
+    message.style.color = "#21673c";
+    message.textContent = `${unique.length} holiday dates retrieved and saved. This import only needs to be run once.`;
+  } catch (error) {
+    message.style.color = "#b42f2f";
+    message.textContent = `${error.message} You can try again later.`;
   }
 };
 

@@ -88,6 +88,15 @@
       .account-area { display:flex; align-items:center; gap:8px; }
       .header-button { border:1px solid rgba(255,255,255,.38); background:transparent; color:#fff; border-radius:7px; padding:5px 9px; font-size:.82rem; }
       .admin-button { border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.09); }
+      .settings-note { margin:0 0 12px; padding:10px 12px; border-radius:8px; background:#edf4fb; color:#36536f; font-size:.84rem; }
+      .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+      .holiday-tools { margin-top:18px; padding-top:15px; border-top:1px solid var(--line); }
+      .holiday-tools h3 { margin:0 0 5px; }
+      .holiday-tools p { margin:0 0 11px; color:var(--muted); font-size:.82rem; }
+      .holiday-summary { margin-top:10px; max-height:170px; overflow:auto; border:1px solid var(--line); border-radius:8px; background:#f7f9fb; }
+      .holiday-row { display:flex; gap:10px; padding:7px 9px; border-bottom:1px solid var(--line); font-size:.78rem; }
+      .holiday-row:last-child { border-bottom:0; }
+      .holiday-row strong { min-width:82px; }
       .mail-button { position:relative; min-width:35px; font-size:1rem; }
       .mail-badge { position:absolute; right:-5px; top:-7px; min-width:18px; height:18px; display:grid; place-items:center; padding:0 4px; border-radius:10px; background:#d94343; color:#fff; font-size:.65rem; font-weight:850; }
       #notificationDialog { max-width:600px; }
@@ -316,6 +325,9 @@
       .day.today {
         background: var(--today);
       }
+      .day.holiday { background:#fff5f5; }
+      .day.holiday.today { background:linear-gradient(135deg,var(--today),#fff1f1); }
+      .holiday-label { display:block; margin:-3px 0 6px; padding:3px 5px; border-radius:5px; background:#ffe1e1; color:#9a2929; font-size:.63rem; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .day-head {
         display: flex;
         justify-content: space-between;
@@ -611,6 +623,7 @@
         <div class="saved">✓ <span id="syncLabel">Synced across your devices</span></div>
         <button class="header-button mail-button" id="openNotifications" type="button" aria-label="Training notifications">✉<span class="mail-badge" id="notificationBadge" hidden>0</span></button>
         <button class="header-button admin-button" id="manageTrainers" type="button" hidden>Manage trainers</button>
+        <button class="header-button admin-button" id="manageSettings" type="button" hidden>Settings</button>
         <button class="header-button" id="logout" type="button">Log out</button>
       </div>
     </header>
@@ -858,6 +871,27 @@
             ><button class="primary" id="saveNote" value="default">Save</button>
           </div>
         </div>
+      </form>
+    </dialog>
+    <dialog id="settingsDialog">
+      <form class="modal" id="settingsForm">
+        <h2>Booking &amp; holidays</h2>
+        <p class="settings-note">Set how early training should be booked. Earlier requests are still allowed after the trainer confirms a warning.</p>
+        <div class="settings-grid">
+          <div class="field"><label for="noticeMonths">Advance months</label><input id="noticeMonths" type="number" min="0" max="24" required /></div>
+          <div class="field"><label for="noticeDays">Additional days</label><input id="noticeDays" type="number" min="0" max="365" required /></div>
+        </div>
+        <div class="holiday-tools">
+          <h3>Public holidays</h3>
+          <p>Import Malaysia and Sarawak public holidays once from the Nager.Date public holiday service. Imported days are saved in Supabase and shown on the calendar.</p>
+          <div class="settings-grid">
+            <div class="field"><label for="holidayYear">Year</label><input id="holidayYear" type="number" min="2026" max="2100" value="2027" required /></div>
+            <div class="field"><label>&nbsp;</label><button class="secondary" id="importHolidays" type="button">Retrieve holidays</button></div>
+          </div>
+          <div class="holiday-summary" id="holidaySummary"></div>
+        </div>
+        <div class="admin-message" id="settingsMessage" role="status"></div>
+        <div class="modal-actions"><span></span><div class="right-actions"><button class="secondary" id="cancelSettings" type="button">Cancel</button><button class="primary" type="submit">Save settings</button></div></div>
       </form>
     </dialog>
     <dialog id="notificationDialog">
@@ -1199,6 +1233,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261208-68"></script>
+    <script src="./app.js?v=20261210-69"></script>
   </body>
 </html>

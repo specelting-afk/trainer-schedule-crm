@@ -1291,6 +1291,10 @@ $("#importHolidays").onclick = async () => {
 };
 
 async function start() {
+  const toolbar = $(".topbar");
+  const accountArea = $(".account-area");
+  const header = document.querySelector("header");
+  if (toolbar && accountArea && header) header.insertBefore(toolbar, accountArea);
   registerTools();
   if (await restoreSession()) await loadNotes();
   else $("#authGate").hidden = false;

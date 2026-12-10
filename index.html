@@ -65,6 +65,16 @@
         background: var(--navy);
         color: #fff;
       }
+      header .topbar { flex:1; margin:0 10px; color:#fff; justify-content:center; }
+      header .month-title { min-width:145px; color:#fff; font-size:1.05rem; }
+      header .month-picker, header .icon-btn, header #today { height:34px; min-height:34px; border-color:rgba(255,255,255,.32); background:rgba(255,255,255,.1); color:#fff; }
+      header .icon-btn { width:34px; }
+      header .month-picker { color-scheme:dark; }
+      header .top-summary { margin-left:8px; }
+      header .metric { min-width:82px; padding:3px 8px; border-color:rgba(255,255,255,.25); background:rgba(255,255,255,.1); box-shadow:none; }
+      header .metric span { color:#d6e0ed; font-size:.65rem; }
+      header .metric strong { color:#fff; font-size:.9rem; }
+      header #add { padding:8px 13px; font-size:.84rem; }
       .brand {
         display: flex;
         align-items: center;
@@ -307,6 +317,7 @@
         display: grid;
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
+      .calendar { height:calc(100vh - 158px); grid-template-rows:repeat(6,minmax(84px,1fr)); }
       .weekdays div {
         padding: 10px;
         text-align: center;
@@ -317,7 +328,7 @@
         text-transform: uppercase;
       }
       .day {
-        min-height: 142px;
+        min-height: 0;
         padding: 8px;
         border-right: 1px solid var(--line);
         border-top: 1px solid var(--line);
@@ -631,6 +642,11 @@
         .saved span {
           display: none;
         }
+      }
+      @media (min-width:801px) and (max-width:1100px) {
+        header { flex-wrap:wrap; }
+        header .topbar { order:3; flex-basis:100%; margin:2px 0 0; }
+        .calendar { height:auto; grid-template-rows:repeat(6,115px); }
       }
     </style>
   </head>
@@ -1286,6 +1302,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-73"></script>
+    <script src="./app.js?v=20261210-74"></script>
   </body>
 </html>

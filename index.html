@@ -173,10 +173,11 @@
       .auth-card button { width:100%; margin-top:18px; }
       .auth-error { min-height:22px; margin-top:12px; color:#b42f2f; }
       main {
-        max-width: 1480px;
-        margin: auto;
-        padding: 6px 20px 6px;
-        height:calc(100vh - 48px);
+        width: min(1240px, calc(100% - 48px));
+        max-width: 1240px;
+        margin: 12px auto 18px;
+        padding: 0;
+        height:calc(100vh - 78px);
         display:flex;
         flex-direction:column;
       }
@@ -636,6 +637,9 @@
       @media (max-width: 800px) {
         body { height:auto; min-height:100vh; overflow:auto; }
         main {
+          width:100%;
+          max-width:none;
+          margin:0;
           padding: 14px;
           height:auto;
           display:block;
@@ -1341,6 +1345,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-77"></script>
+    <script src="./app.js?v=20261210-78"></script>
   </body>
 </html>

@@ -186,7 +186,7 @@ async function findOrSaveCompany(data) {
 async function readSchedule(id) {
   const filter = id ? `&id=${eq(id)}` : "";
   return request(
-    `/rest/v1/schedule_entries?select=*,trainer:trainers(id,name,color),company:companies(id,company_name,contact_person,email,phone,location,google_maps_url)&order=start_date.desc${filter}`,
+    `/rest/v1/schedule_entries?select=*,trainer:trainers(id,name,color),company:companies(id,company_name,contact_person,email,phone,location,google_maps_url),approval_note:schedule_approval_notes(note)&order=start_date.desc${filter}`,
   );
 }
 
@@ -265,6 +265,7 @@ function normalise(n) {
     endTime: (n.end_time || n.endTime || "").slice(0, 5),
     approvalStatus: n.approval_status || n.approvalStatus || "pending",
     rejectionReason: n.rejection_reason || n.rejectionReason || "",
+    approvalNote: n.approval_note?.note || n.approvalNote || "",
     lateBooking: Boolean(n.late_booking ?? n.lateBooking),
     status: (n.status || "").replace("in_progress", "in-progress"),
     trainer: n.trainer?.name || n.trainer || "",
@@ -470,7 +471,10 @@ function render() {
       .slice(0, 3)
       .map((n) => {
         const color = trainerColor(n);
-        return `<button class="entry" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong><span>${esc(durationLabel(n))} · ${esc(approvalName(n.approvalStatus))}</span><span class="trainer-name"><i class="trainer-dot" style="background:${color}"></i>${esc(n.trainer || "Trainer not set")}</span>${n.company ? `<span>${esc(n.company)}</span>` : ""}${n.status ? `<span class="status-label">${esc(statusName(n.status))}</span>` : ""}</button>`;
+        const compact = items.length > 1;
+        return compact
+          ? `<button class="entry compact" title="${esc(n.title)} · ${esc(n.trainer)} · ${esc(approvalName(n.approvalStatus))}" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong></button>`
+          : `<button class="entry" style="border-left-color:${color};background:${colorWash(color)}" data-id="${n.id}"><strong>${esc(n.title)}</strong><span>${esc(durationLabel(n))} · ${esc(approvalName(n.approvalStatus))}</span><span class="trainer-name"><i class="trainer-dot" style="background:${color}"></i>${esc(n.trainer || "Trainer not set")}</span>${n.company ? `<span>${esc(n.company)}</span>` : ""}${n.status ? `<span class="status-label">${esc(statusName(n.status))}</span>` : ""}</button>`;
       })
       .join(
         "",
@@ -618,6 +622,12 @@ function renderApproval(note) {
   badge.textContent = approvalName(status);
   badge.className = `approval-badge approval-${status}`;
   $("#approvalActions").hidden = !isAdmin;
+  $("#approvalNoteEditor").hidden = !isAdmin;
+  $("#approvalNoteInput").value = note.approvalNote || "";
+  const privateNote = $("#approvalPrivateNote");
+  const mayViewPrivateNote = isAdmin || note.trainerId === currentTrainer?.id;
+  privateNote.hidden = !note.approvalNote || !mayViewPrivateNote;
+  $("#approvalPrivateNoteText").textContent = note.approvalNote || "";
   const reason = $("#approvalReason");
   reason.hidden = status !== "rejected" || !note.rejectionReason;
   reason.textContent = note.rejectionReason
@@ -880,8 +890,28 @@ async function setApproval(status) {
         rejection_reason: status === "rejected" ? reason : null,
       }),
     });
+    const approvalNote = $("#approvalNoteInput").value.trim();
+    if (approvalNote) {
+      await request("/rest/v1/schedule_approval_notes?on_conflict=schedule_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({
+          schedule_id: note.id,
+          trainer_id: note.trainerId,
+          note: approvalNote,
+          updated_by: currentUser.id,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+    } else {
+      await request(`/rest/v1/schedule_approval_notes?schedule_id=${eq(note.id)}`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" },
+      });
+    }
     note.approvalStatus = status;
     note.rejectionReason = status === "rejected" ? reason : "";
+    note.approvalNote = approvalNote;
     renderApproval(note);
     render();
     showNotice(status === "approved" ? "Training approved." : "Training rejected with reason.");

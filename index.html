@@ -71,6 +71,7 @@
       header .month-title { min-width:145px; color:#fff; font-size:1.05rem; }
       header .month-title { position:relative; padding:4px 10px; border-radius:8px; background:rgba(242,154,46,.16); color:#fff4df; letter-spacing:.01em; }
       header .month-picker, header .icon-btn, header #today { height:34px; min-height:34px; border-color:rgba(255,255,255,.32); background:rgba(255,255,255,.1); color:#fff; }
+      header #today { display:grid; place-items:center; line-height:1; }
       header .icon-btn { width:34px; }
       header .month-picker { color-scheme:dark; }
       header .top-summary { margin-left:8px; }
@@ -170,7 +171,7 @@
       main {
         max-width: 1480px;
         margin: auto;
-        padding: 12px 20px 10px;
+        padding: 6px 20px 6px;
         height:calc(100vh - 48px);
         display:flex;
         flex-direction:column;
@@ -257,7 +258,7 @@
         display: grid;
         grid-template-columns: minmax(220px, 1fr) 180px auto;
         gap: 9px;
-        margin-bottom: 14px;
+        margin-bottom: 6px;
       }
       .filters input,
       .filters select {
@@ -420,6 +421,12 @@
         line-height: 1.25;
         overflow: hidden;
       }
+      .entry.compact { min-height:25px; padding:5px 7px; display:flex; align-items:center; }
+      .entry.compact strong { width:100%; font-size:.78rem; }
+      .private-note { margin-top:10px; padding:11px 13px; border-left:4px solid #7c5ac7; border-radius:8px; background:#f1ecff; color:#49367a; font-size:.96rem; line-height:1.45; }
+      .private-note strong { display:block; margin-bottom:3px; }
+      .approval-note-editor { margin-top:10px; }
+      .approval-note-editor textarea { width:100%; min-height:76px; padding:10px 11px; border:1px solid #cbd4df; border-radius:8px; resize:vertical; font-size:1rem; }
       .entry strong,
       .entry span {
         display: block;
@@ -777,6 +784,8 @@
             </div>
           </div>
           <div class="approval-reason" id="approvalReason" hidden></div>
+          <div class="approval-note-editor" id="approvalNoteEditor" hidden><label for="approvalNoteInput">Private note to trainer</label><textarea id="approvalNoteInput" maxlength="500" placeholder="e.g. Profit sharing 5:5"></textarea></div>
+          <div class="private-note" id="approvalPrivateNote" hidden><strong>Admin note</strong><span id="approvalPrivateNoteText"></span></div>
         </div>
         <div class="fields">
           <div class="field">
@@ -1323,6 +1332,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-75"></script>
+    <script src="./app.js?v=20261210-76"></script>
   </body>
 </html>

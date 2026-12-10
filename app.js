@@ -116,7 +116,9 @@ async function request(path, options = {}, authenticated = true) {
     );
   }
   if (response.status === 204) return null;
-  return response.json();
+  const responseText = await response.text();
+  if (!responseText.trim()) return null;
+  return JSON.parse(responseText);
 }
 
 const eq = (value) => encodeURIComponent(`eq.${value}`);

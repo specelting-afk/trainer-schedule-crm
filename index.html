@@ -114,6 +114,7 @@
       .holiday-tools { margin-top:18px; padding-top:15px; border-top:1px solid var(--line); }
       .holiday-tools h3 { margin:0 0 5px; }
       .holiday-tools p { margin:0 0 11px; color:var(--muted); font-size:.82rem; }
+      .backup-status { margin-top:9px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:#f7f9fb; color:#526477; font-size:.8rem; }
       .holiday-summary { margin-top:10px; max-height:170px; overflow:auto; border:1px solid var(--line); border-radius:8px; background:#f7f9fb; }
       .holiday-row { display:flex; gap:10px; padding:7px 9px; border-bottom:1px solid var(--line); font-size:.78rem; }
       .holiday-row:last-child { border-bottom:0; }
@@ -994,6 +995,16 @@
           <div class="blocked-date-form"><div class="field"><label for="blockedDate">Date</label><input id="blockedDate" type="date" /></div><div class="field"><label for="blockedReason">Reason</label><input id="blockedReason" maxlength="100" placeholder="e.g. Dealer Conference" /></div><button class="secondary" id="addBlockedDate" type="button">Block date</button></div>
           <div class="holiday-summary" id="blockedDateSummary"></div>
         </div>
+        <div class="holiday-tools">
+          <h3>Email backup</h3>
+          <p>Email an Excel-compatible calendar backup every 14 days. Passwords are never included.</p>
+          <label class="settings-check"><input id="backupEnabled" type="checkbox"><span>Enable automatic backup every 14 days</span></label>
+          <div class="settings-grid" style="margin-top:10px">
+            <div class="field"><label for="backupEmail">Backup recipient</label><input id="backupEmail" type="email" placeholder="e.g. name@gmail.com" /></div>
+            <div class="field"><label>&nbsp;</label><button class="secondary" id="sendBackupNow" type="button">Send test backup now</button></div>
+          </div>
+          <div class="backup-status" id="backupStatus">Automatic backup is not configured yet.</div>
+        </div>
         <div class="admin-message" id="settingsMessage" role="status"></div>
         <div class="modal-actions"><span></span><div class="right-actions"><button class="secondary" id="cancelSettings" type="button">Cancel</button><button class="primary" type="submit">Save settings</button></div></div>
       </form>
@@ -1345,6 +1356,6 @@
       <span id="countUrgent">0</span>
       <span id="countOverdue">0</span>
     </div>
-    <script src="./app.js?v=20261210-79"></script>
+    <script src="./app.js?v=20261210-80"></script>
   </body>
 </html>

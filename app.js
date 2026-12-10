@@ -24,7 +24,8 @@ let notes = [],
     allow_blocked_date_booking: false,
   },
   holidays = [],
-  blockedDates = [];
+  blockedDates = [],
+  backupSettings = null;
 const TRAINING_TYPES = [
   "AutoCount Accounting", "AutoCount Stock", "AutoCount POS", "Payroll",
   "AI Training", "Leadership", "Marketing", "Other",
@@ -1214,6 +1215,59 @@ function renderBlockedDates() {
     };
   });
 }
+function renderBackupSettings() {
+  $("#backupEnabled").checked = Boolean(backupSettings?.enabled);
+  $("#backupEmail").value = backupSettings?.recipient_email || currentUser?.email || "";
+  const lastSent = backupSettings?.last_sent_at
+    ? new Date(backupSettings.last_sent_at).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" })
+    : "Not sent yet";
+  $("#backupStatus").textContent = `Last successful backup: ${lastSent}`;
+}
+async function loadBackupSettings() {
+  const rows = await request("/rest/v1/crm_backup_settings?select=enabled,recipient_email,last_sent_at&id=eq.1&limit=1");
+  backupSettings = rows[0] || { enabled: false, recipient_email: currentUser?.email || "", last_sent_at: null };
+  renderBackupSettings();
+}
+async function saveBackupSettings() {
+  const values = {
+    id: 1,
+    enabled: $("#backupEnabled").checked,
+    recipient_email: $("#backupEmail").value.trim(),
+    updated_at: new Date().toISOString(),
+  };
+  if (values.enabled && !values.recipient_email) throw new Error("Please enter the backup email address.");
+  await request("/rest/v1/crm_backup_settings?on_conflict=id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify(values),
+  });
+  backupSettings = { ...backupSettings, ...values };
+  renderBackupSettings();
+}
+async function sendBackupNow() {
+  const button = $("#sendBackupNow");
+  const message = $("#settingsMessage");
+  try {
+    await saveBackupSettings();
+    button.disabled = true;
+    button.textContent = "Sending…";
+    message.style.color = "#36536f";
+    message.textContent = "Preparing and emailing the backup…";
+    const result = await request("/functions/v1/calendar-email-backup", {
+      method: "POST",
+      body: JSON.stringify({ action: "send_now" }),
+    });
+    message.style.color = "#21673c";
+    message.textContent = result.message || "Backup email sent successfully.";
+    await loadBackupSettings();
+  } catch (error) {
+    message.style.color = "#b42f2f";
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Send test backup now";
+  }
+}
 $("#manageSettings").onclick = () => {
   $("#noticeMonths").value = crmSettings.booking_notice_months ?? 1;
   $("#noticeDays").value = crmSettings.booking_notice_days ?? 15;
@@ -1229,9 +1283,13 @@ $("#manageSettings").onclick = () => {
   renderHolidaySummary();
   renderBlockedDates();
   $("#settingsDialog").showModal();
+  loadBackupSettings().catch((error) => {
+    $("#backupStatus").textContent = `Backup setup required: ${error.message}`;
+  });
 };
 $("#cancelSettings").onclick = () => $("#settingsDialog").close();
 $("#holidayYear").onchange = renderHolidaySummary;
+$("#sendBackupNow").onclick = sendBackupNow;
 $("#settingsForm").onsubmit = async (event) => {
   event.preventDefault();
   const values = {
@@ -1250,10 +1308,11 @@ $("#settingsForm").onsubmit = async (event) => {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify(values),
     });
+    await saveBackupSettings();
     crmSettings = values;
     render();
     $("#settingsMessage").style.color = "#21673c";
-    $("#settingsMessage").textContent = "Booking notice setting saved.";
+    $("#settingsMessage").textContent = "Settings and email backup preference saved.";
   } catch (error) {
     $("#settingsMessage").style.color = "#b42f2f";
     $("#settingsMessage").textContent = error.message;
